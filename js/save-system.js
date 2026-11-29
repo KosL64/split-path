@@ -9,10 +9,55 @@ let saveStatusTimer = null;
 let saveStorageFailed = false;
 const memorySaveSlots = Array(4).fill(null);
 const volatileSaveSlots = new Set();
+let cachedNpcRoster = null;
 const savedEnemyFields = (`id name kind visual originArea level attack defense maxHealth controlMax control
   x y width height spawnX spawnY restored relocated permanentResident facing talked stationary earlyKyle regionBoss
   villageSlot homeAreaId villageX villageY plainsFirstCubeDialogueSaid plainsFollowupDialogueSaid
   villageBadDaySaid villageLeftAfterBadDay villageApologyReady villageApologySaid`).split(/\s+/);
+
+function createSaveSession({ createdAt = Date.now(), stickers = [], introComplete = false, talkedNpcIds = [], stickerRosterSignatures = {} } = {}) {
+  return {
+    createdAt,
+    stickers: new Set(stickers),
+    introComplete,
+    talkedNpcIds: new Set(talkedNpcIds),
+    stickerRosterSignatures: new Map(Object.entries(stickerRosterSignatures))
+  };
+}
+
+function talkableNpcRosterIds() {
+  if (cachedNpcRoster) return [...cachedNpcRoster];
+  const ids = new Set(Object.values(areas).flatMap(area => area.enemies)
+    .filter(enemy => !enemy.regionBoss && !enemy.earlyKyle)
+    .map(enemy => enemy.id));
+  // Released villagers are created after guardians are beaten; include all of them up front.
+  for (const [region, definition] of Object.entries(regionalBossDefinitions)) {
+    for (let index = 0; index < definition.cubes + definition.souls; index += 1) ids.add(`${region}-released-${index}`);
+  }
+  cachedNpcRoster = [...ids].sort();
+  return [...cachedNpcRoster];
+}
+
+function talkableNpcRosterSignature() {
+  return JSON.stringify(talkableNpcRosterIds());
+}
+
+function removeStaleNpcSticker(data) {
+  if (!data.stickers.includes('introverts-fear')) return false;
+  if (data.stickerRosterSignatures?.['introverts-fear'] === talkableNpcRosterSignature()) return false;
+  data.stickers = data.stickers.filter(id => id !== 'introverts-fear');
+  if (data.stickerRosterSignatures) delete data.stickerRosterSignatures['introverts-fear'];
+  return true;
+}
+
+function saveTalkedNpcIds(data) {
+  const ids = new Set(data.talkedNpcIds || []);
+  Object.values(data.world).flatMap(area => area.enemies).forEach(enemy => {
+    if (enemy.talked) ids.add(enemy.id);
+  });
+  if (data.world.palaceUpper?.enemies.some(enemy => enemy.id === 'kyle-boss' && enemy.restored)) ids.add('kyle-boss');
+  return [...ids];
+}
 
 function saveNotice(message, persistent = false) {
   window.clearTimeout(saveStatusTimer);
@@ -43,6 +88,9 @@ function validSave(data) {
   if (!data.playerState.upgrades || Object.keys(data.playerState.upgrades).some(key => !(key in playerState.upgrades))
     || !Object.keys(playerState.upgrades).every(key => [0, 1].includes(data.playerState.upgrades[key] ?? 0))
     || data.playerState.maxHealth < 1 || data.playerState.health > data.playerState.maxHealth) return false;
+  if ((data.talkedNpcIds !== undefined && (!Array.isArray(data.talkedNpcIds) || data.talkedNpcIds.some(id => typeof id !== 'string')))
+    || (data.stickerRosterSignatures !== undefined && (!data.stickerRosterSignatures || typeof data.stickerRosterSignatures !== 'object'
+      || Object.values(data.stickerRosterSignatures).some(signature => typeof signature !== 'string')))) return false;
   if (!['x', 'y', 'facing'].every(key => Number.isFinite(data.player[key]))
     || !['front', 'back', 'side'].includes(data.player.view)
     || Math.abs(data.player.x) > 100000 || Math.abs(data.player.y) > 100000) return false;
@@ -51,6 +99,7 @@ function validSave(data) {
   if (![data.dialogue.firstCube, data.dialogue.specialResident, data.dialogue.friendAskedBy].every(id => id === null || typeof id === 'string')
     || typeof data.dialogue.friendThanks !== 'boolean') return false;
   const ids = new Set();
+  const knownNpcIds = new Set(talkableNpcRosterIds());
   for (const [areaId, area] of Object.entries(areas)) {
     const state = data.world[areaId];
     if (!state || typeof state.healed !== 'boolean' || !Array.isArray(state.enemies) || state.enemies.length > 200) return false;
@@ -62,8 +111,8 @@ function validSave(data) {
         || Object.entries(enemy).some(([key, value]) => !savedEnemyFields.includes(key) || !primitive(value))) return false;
       ids.add(enemy.id);
     }
-    // Every ordinary creature must exist, even when it is displayed in a village.
-    if (areaEnemyGoals[areaId] && state.enemies.filter(enemy => !enemy.regionBoss && !enemy.permanentResident).length !== areaEnemyGoals[areaId]) return false;
+    // Accept old saves missing newly-added NPCs; unknown ordinary IDs still indicate a damaged save.
+    if (state.enemies.some(enemy => !enemy.regionBoss && !enemy.permanentResident && !enemy.earlyKyle && !knownNpcIds.has(enemy.id))) return false;
   }
   for (const region of Object.keys(regionalBossDefinitions)) {
     const state = data.regions[region];
@@ -82,7 +131,14 @@ function readSaveSlot(index) {
   if (!raw) return { status: 'empty', data: null };
   try {
     const data = JSON.parse(raw);
-    return validSave(data) ? { status: 'ready', data } : { status: 'damaged', data: null };
+    if (!validSave(data)) return { status: 'damaged', data: null };
+    if (removeStaleNpcSticker(data)) {
+      const updated = JSON.stringify(data);
+      memorySaveSlots[index] = updated;
+      try { localStorage.setItem(saveKey(index), updated); }
+      catch { volatileSaveSlots.add(index); storageFailure(); }
+    }
+    return { status: 'ready', data };
   } catch { return { status: 'damaged', data: null }; }
 }
 
@@ -96,6 +152,8 @@ function captureSave() {
   return {
     version: saveVersion, createdAt: saveSession.createdAt, updatedAt: Date.now(),
     introComplete: saveSession.introComplete, completed, stickers: [...saveSession.stickers], storyIndex,
+    talkedNpcIds: [...saveSession.talkedNpcIds],
+    stickerRosterSignatures: Object.fromEntries(saveSession.stickerRosterSignatures),
     areaId: currentAreaId,
     player: { x: castleState.sitting ? castleState.standX : player.x,
       y: castleState.sitting ? castleState.standY : player.y, facing: player.facing, view: player.view },
@@ -120,9 +178,23 @@ function saveProgress(restorationComplete = false) {
 function awardSaveSticker(id) {
   if (activeSaveSlot !== null && saveSession && !saveSession.stickers.has(id)) {
     saveSession.stickers.add(id);
+    if (id === 'introverts-fear') saveSession.stickerRosterSignatures.set(id, talkableNpcRosterSignature());
     saveNotice('A new sticker was added to your save!');
     saveProgress();
   }
+}
+
+function recordNpcConversation(id) {
+  if (activeSaveSlot === null || !saveSession || !id || saveSession.talkedNpcIds.has(id)) return;
+  saveSession.talkedNpcIds.add(id);
+  checkNpcCompletionSticker();
+  saveProgress();
+}
+
+function checkNpcCompletionSticker() {
+  if (!saveSession) return;
+  const roster = talkableNpcRosterIds();
+  if (roster.every(npcId => saveSession.talkedNpcIds.has(npcId))) awardSaveSticker('introverts-fear');
 }
 
 function openSaveMenu() {
@@ -149,13 +221,15 @@ function renderSaveSlots() {
       summary.textContent = `${data.completed ? 'Journey complete' : !data.introComplete ? 'New journey' : areas[data.areaId].name} · ${restored}/106 restored`;
       const date = document.createElement('span'); date.textContent = `Saved ${new Date(data.updatedAt).toLocaleString()}`;
       open.append(heading, summary, date);
-      const stickerNames = { patience: 'Waiting Game', 'night-plains': 'Pink at Night', 'rare-kyle': 'Too early Kyle!', 'full-restoration': 'Full Restoration', 'kyle-defeated': 'Recrowned' };
+      const stickerNames = { patience: 'Waiting Game', 'night-plains': 'Pink at Night', 'rare-kyle': 'Too early Kyle!', 'full-restoration': 'Full Restoration', 'kyle-defeated': 'Recrowned', 'introverts-fear': 'Introverts Fear', 'i-didnt-hear-no-bell': "I Didn't Hear No Bell" };
       const stickerSprites = {
         patience: 'img/assets/stickers/waiting-game.png',
         'night-plains': 'img/assets/stickers/pink-at-night.png',
         'rare-kyle': 'img/assets/stickers/too-early-kyle.png',
         'full-restoration': 'img/assets/stickers/full-restoration.png',
-        'kyle-defeated': 'img/assets/stickers/recrowned.png'
+        'kyle-defeated': 'img/assets/stickers/recrowned.png',
+        'i-didnt-hear-no-bell': 'img/assets/stickers/i-didnt-hear-no-bell.png',
+        'introverts-fear': 'img/assets/stickers/introverts-fear.png'
       };
       data.stickers.forEach((id, stickerIndex) => {
         const sticker = document.createElement('span');
@@ -188,9 +262,10 @@ function selectSaveSlot(index) {
   activeSaveSlot = null;
   resetGame();
   if (slot.data) restoreSave(slot.data);
-  else { storyIndex = 0; saveSession = { createdAt: Date.now(), stickers: new Set(), introComplete: false }; }
+  else { storyIndex = 0; saveSession = createSaveSession(); }
   activeSaveSlot = index;
   loadingSave = false;
+  checkNpcCompletionSticker();
   awardNightPlainsStickerIfEligible();
   checkFullRestorationSticker();
   renderStory(); updateBattleActions(); updateUpgradeButtons(); updateCamera(); drawWorld();
@@ -205,8 +280,14 @@ function restoreSave(data) {
   Object.assign(playerState, data.playerState, { upgrades: { ...playerState.upgrades, ...data.playerState.upgrades } });
   for (const [id, state] of Object.entries(data.world)) {
     areas[id].healed = state.healed;
-    areas[id].enemies = state.enemies.map(enemy => ({ ...enemy, route: [], routeUntil: 0,
-      movingUntil: 0, waitUntil: 0, villageMovingUntil: 0, villageWaitUntil: 0, moveX: 0, moveY: 0, chasing: false }));
+    const savedIds = new Set(state.enemies.map(enemy => enemy.id));
+    const newlyAddedNpcs = areas[id].enemies.filter(enemy => !savedIds.has(enemy.id) && !enemy.earlyKyle);
+    areas[id].enemies = [
+      ...state.enemies.map(enemy => ({ ...enemy, route: [], routeUntil: 0,
+        movingUntil: 0, waitUntil: 0, villageMovingUntil: 0, villageWaitUntil: 0, moveX: 0, moveY: 0, chasing: false })),
+      ...newlyAddedNpcs.map(enemy => ({ ...enemy, route: [], routeUntil: 0,
+        movingUntil: 0, waitUntil: 0, villageMovingUntil: 0, moveX: 0, moveY: 0, chasing: false }))
+    ];
   }
   for (const [region, state] of Object.entries(data.regions)) {
     Object.assign(regionalBossStates[region], state, { palaceEnemy: areas.controlledPalace.enemies.find(enemy => enemy.regionBoss === region) });
@@ -217,7 +298,8 @@ function restoreSave(data) {
   sylvanFriendAskedBy = data.dialogue.friendAskedBy; sylvanFriendThanksSaid = data.dialogue.friendThanks;
   restoredEnemyAreas = new Set(data.dialogue.restoredAreas);
   storyIndex = data.storyIndex;
-  saveSession = { createdAt: data.createdAt, stickers: new Set(data.stickers), introComplete: data.introComplete };
+  saveSession = createSaveSession({ createdAt: data.createdAt, stickers: data.stickers, introComplete: data.introComplete,
+    talkedNpcIds: saveTalkedNpcIds(data), stickerRosterSignatures: data.stickerRosterSignatures });
   currentAreaId = data.areaId; Object.assign(player, data.player);
   clearInteractionState(); keys.clear();
   contactLockedUntil = performance.now() + 2500;
@@ -239,6 +321,7 @@ function confirmRestartSave() {
 }
 
 function initializeSaveSystem() {
+  talkableNpcRosterIds();
   const dialog = document.querySelector('#save-confirm');
   document.querySelector('#save-confirm-no').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => { saveConfirmation = null; keys.clear(); });
@@ -255,7 +338,7 @@ function initializeSaveSystem() {
       document.querySelector(`[data-slot="${pending.index}"]`).focus();
     } else {
       activeSaveSlot = null; resetGame(); storyIndex = 0;
-      saveSession = { createdAt: Date.now(), stickers: new Set(), introComplete: false };
+      saveSession = createSaveSession();
       activeSaveSlot = pending.index; dialog.close(); renderStory(); showScreen('story');
     }
   });

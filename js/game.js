@@ -540,6 +540,7 @@ function finishRestoration() {
   if (!activeEnemy || bossDefeated(activeEnemy)) return;
   const restoredEnemy = activeEnemy;
   if (restoredEnemy.id === "kyle-boss") awardSaveSticker("kyle-defeated");
+  if (restoredEnemy.kind === "boss" && playerState.health === 1) awardSaveSticker("i-didnt-hear-no-bell");
   clearAttackTiming();
   clearSkillChecks();
   window.clearTimeout(battleTimer);

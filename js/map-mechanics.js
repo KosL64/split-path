@@ -1368,6 +1368,10 @@ function hasRestoredVeteran() {
 }
 
 function beginBossDialogue() {
+  if (activeEnemy?.id) {
+    activeEnemy.talked = true;
+    recordNpcConversation(activeEnemy.id);
+  }
   bossDialogue = hasRestoredVeteran()
     ? ["Ah king... your here at last.", "Your probably wondering who i am aren't you?", "well... its ???.", "But you can call me Kyle!"]
     : ["OH? who are you?", "no matter, ill just kill you anyways."];
@@ -1434,6 +1438,7 @@ function updatePlainsRestoration() {
 function talkToNpc() {
   if (currentScreen === "game" && promptMode === "talk") {
     if (activeEnemy?.earlyKyle) {
+      recordNpcConversation(activeEnemy.id);
       awardSaveSticker("rare-kyle");
       const returnBoss = areas.palaceUpper.enemies.find((enemy) => enemy.id === "kyle-boss");
       if (returnBoss) { returnBoss.x = returnBoss.spawnX; returnBoss.y = returnBoss.spawnY; }
@@ -1442,6 +1447,7 @@ function talkToNpc() {
       return;
     }
     if (!activeEnemy?.restored) return;
+    recordNpcConversation(activeEnemy.id);
     talkingResident = activeEnemy;
     const positioned = activeEnemy.relocated ? positionedResident(activeEnemy) : activeEnemy;
     const say = (text) => {
