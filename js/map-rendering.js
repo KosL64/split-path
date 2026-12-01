@@ -51,7 +51,7 @@ function drawAreaMap(areaId = currentAreaId, cameraX = areas[areaId].cameraX, ca
   if (area.garageHome) drawVillageGarageHouse(area.garageHome.x * config.tileSize - cameraX, area.garageHome.y * config.tileSize - cameraY, palette);
   if (area.houseInterior) drawHouseFurnishings(cameraX, cameraY);
   drawAreaRocks(area, cameraX, cameraY, areaId);
-  (area.teleportPads || []).forEach(pad => drawTeleportPad(pad, cameraX, cameraY));
+  (area.teleportPads || []).forEach(pad => drawTeleportPad(pad, cameraX, cameraY, areaId));
   if (areaId === "pristineCastle") {
     drawCastleThrone((area.throne.x + 1) * config.tileSize - cameraX, (area.throne.y + 1) * config.tileSize - cameraY);
     drawCastleWallDecorations(cameraX, cameraY);
@@ -78,8 +78,35 @@ function drawAreaLabel(areaId) {
   drawMapLabel(area.name, subtitle);
 }
 
-function drawTeleportPad(pad, cameraX, cameraY) {
+function drawTeleportPad(pad, cameraX, cameraY, areaId) {
   const size = config.tileSize;
+  if (isAzureMountainArea(areaId)) {
+    const x = (pad.x + 0.5) * size - cameraX;
+    const y = pad.y * size - cameraY;
+    const rail = "#70431f";
+    const edge = "#3d2b20";
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = edge;
+    ctx.beginPath();
+    ctx.moveTo(x - 12, y + 5); ctx.lineTo(x - 12, y + size * 2 - 5);
+    ctx.moveTo(x + 12, y + 5); ctx.lineTo(x + 12, y + size * 2 - 5);
+    ctx.stroke();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = rail;
+    ctx.beginPath();
+    ctx.moveTo(x - 12, y + 5); ctx.lineTo(x - 12, y + size * 2 - 5);
+    ctx.moveTo(x + 12, y + 5); ctx.lineTo(x + 12, y + size * 2 - 5);
+    for (let rung = 0; rung < 5; rung += 1) {
+      const rungY = y + 10 + rung * (size * 2 - 20) / 4;
+      ctx.moveTo(x - 12, rungY); ctx.lineTo(x + 12, rungY);
+    }
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
   const x = (pad.x + 0.5) * size - cameraX;
   const y = (pad.y + 0.5) * size - cameraY;
   const color = pad.direction === "up" ? "#63d8ff" : "#da82ff";

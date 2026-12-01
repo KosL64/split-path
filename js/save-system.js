@@ -234,7 +234,8 @@ function renderSaveSlots() {
         'full-restoration': 'img/assets/stickers/full-restoration.png',
         'kyle-defeated': 'img/assets/stickers/recrowned.png',
         'i-didnt-hear-no-bell': 'img/assets/stickers/i-didnt-hear-no-bell.png',
-        'introverts-fear': 'img/assets/stickers/introverts-fear.png'
+        'introverts-fear': 'img/assets/stickers/introverts-fear.png',
+        'sky-high': 'img/assets/stickers/sky-high.png'
       };
       data.stickers.forEach((id, stickerIndex) => {
         const sticker = document.createElement('span');

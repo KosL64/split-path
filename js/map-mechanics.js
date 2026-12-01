@@ -514,9 +514,21 @@ function relocateRestoredEnemies(areaId) {
   });
 }
 
+function azurePadUnlockMessage(pad, area = areas[currentAreaId]) {
+  if (pad.direction !== "up" || !azureMountainFloors.includes(currentAreaId)) return "";
+  const creaturesToRestore = area.enemies.filter(enemy => enemy.visual === "ground"
+    || (area.mountainFloor === 10 && enemy.visual === "flying"));
+  if (creaturesToRestore.every(enemy => enemy.restored)) return "";
+  return area.mountainFloor === 10
+    ? "Restore every cube and soul on this floor to unlock the ladder."
+    : "Restore every cube on this floor to unlock the ladder.";
+}
+
 function useTeleportPad() {
   const pad = activeTeleportPad;
   if (!pad) return;
+  const lockMessage = azurePadUnlockMessage(pad);
+  if (lockMessage) { setPrompt(lockMessage); return; }
   finishAreaDeparture();
   enterArea(pad.target);
   player.x = pad.arrival.x * config.tileSize + (config.tileSize - player.width) / 2;
@@ -1081,7 +1093,8 @@ function updateInteractionPrompt() {
       activeTeleportPad = nearbyPad;
       promptMode = "teleport-pad";
       const destination = areas[nearbyPad.target]?.name || "the next area";
-      setPrompt("Press Z to teleport " + nearbyPad.direction + " to " + destination);
+      const lockMessage = azurePadUnlockMessage(nearbyPad);
+      setPrompt(lockMessage || ("Press Z to climb " + nearbyPad.direction + " to " + destination));
       return;
     }
 
