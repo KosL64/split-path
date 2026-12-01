@@ -18,6 +18,7 @@ let activeEnemy = null;
 let activeNode = null;
 let activeSign = null;
 let activeHouse = null;
+let activeTeleportPad = null;
 let bossDialogue = [];
 let bossDialogueIndex = 0;
 let activeCastleFeature = null;
@@ -50,12 +51,12 @@ const castleState = {
 // Combat reports restoration here; map progression owns the resulting world changes.
 function restoreMapEnemy(enemy, areaId) {
   enemy.restored = true;
-  if (enemy.kind !== "boss") restoredEnemyAreas.add(areaId);
+  if (enemy.kind !== "boss" && ["sylvan", "azureApex", "controlledPlains"].includes(areaId)) restoredEnemyAreas.add(areaId);
   if (areaId === "controlledPlains" && enemy.visual !== "flying" && enemy.kind !== "boss" && !firstControlledPlainsCubeId) {
     firstControlledPlainsCubeId = enemy.id;
   }
   if (enemy.regionBoss) defeatRegionalBoss(enemy.regionBoss);
-  if (enemy.kind !== "boss" && !enemy.permanentResident) initializeVillageResident(enemy);
+  if (enemy.kind !== "boss" && !enemy.permanentResident && !azureMountainFloors.includes(areaId)) initializeVillageResident(enemy);
   const area = areas[areaId];
   const ordinary = ordinaryEnemies(area);
   const remainingEnemies = ordinary.filter((candidate) => !candidate.restored).length;
@@ -332,6 +333,40 @@ function initializeAreaEnemies() {
     if (!area) return;
     area.enemies = createEnemiesForArea(area, count, areaId);
   });
+  initializeAzureMountainEnemies();
+}
+
+function initializeAzureMountainEnemies() {
+  const cubeCounts = [3, 4, 5, 6, 7, 8, 9, 10, 12, 15];
+  azureMountainFloors.forEach((areaId, index) => {
+    const floor = index + 1;
+    const cubeCount = cubeCounts[index];
+    const soulCount = floor <= 4 ? 1 : floor <= 7 ? 2 : floor <= 9 ? 3 : 5;
+    const area = areas[areaId];
+    const positions = seededShuffle(collectEnemySpawnTiles(area), seedFromText(areaId));
+    const creatures = [];
+    const addCreature = (visual, creatureIndex, count, range) => {
+      const position = positions[creatures.length];
+      if (!position) return;
+      const level = levelForEnemy(creatureIndex, count, range);
+      const stats = statsForLevel(level);
+      const x = position.x * config.tileSize + 7;
+      const y = position.y * config.tileSize + 5;
+      creatures.push({
+        id: areaId + "-" + (visual === "ground" ? "cube-" : "soul-") + (creatureIndex + 1),
+        kind: "creature", visual, originArea: areaId, level,
+        attack: stats.attack, defense: stats.defense, maxHealth: stats.health,
+        controlMax: stats.health, control: stats.health,
+        x, y, spawnX: x, spawnY: y, width: 34, height: 38,
+        restored: false, relocated: false, facing: 1, talked: false,
+        chasing: false, route: [], routeUntil: 0, moveX: 0, moveY: 0,
+        movingUntil: 0, waitUntil: 0
+      });
+    };
+    for (let creature = 0; creature < cubeCount; creature += 1) addCreature("ground", creature, cubeCount, { min: 40, max: 55 });
+    for (let creature = 0; creature < soulCount; creature += 1) addCreature("flying", creature, soulCount, { min: 50, max: 55 });
+    area.enemies = creatures;
+  });
 }
 
 function createEnemiesForArea(area, count, seedText) {
@@ -452,6 +487,7 @@ function enterArea(areaId) {
   currentAreaId = areaId;
   markSpecialVillageEntry(areaId);
   awardNightPlainsStickerIfEligible();
+  if (areaId === "azurePeak") awardSaveSticker("sky-high");
   player.x = area.start.x * config.tileSize + (config.tileSize - player.width) / 2;
   player.y = area.start.y * config.tileSize + 2;
   contactLockedUntil = performance.now() + config.contactCooldown;
@@ -471,9 +507,20 @@ function leaveArea() {
 }
 
 function relocateRestoredEnemies(areaId) {
+  if (azureMountainFloors.includes(areaId)) return;
   areas[areaId].enemies.forEach((enemy) => {
     if (enemy.kind !== "boss" && enemy.restored && !enemy.permanentResident) enemy.relocated = true;
   });
+}
+
+function useTeleportPad() {
+  const pad = activeTeleportPad;
+  if (!pad) return;
+  finishAreaDeparture();
+  enterArea(pad.target);
+  player.x = pad.arrival.x * config.tileSize + (config.tileSize - player.width) / 2;
+  player.y = pad.arrival.y * config.tileSize + 2;
+  updateCamera();
 }
 
 function usePalaceStairs() {
@@ -494,6 +541,7 @@ function clearInteractionState() {
   dialogueUntil = 0;
   promptMode = "";
   activeEnemy = null;
+  activeTeleportPad = null;
   activeNode = null;
   activeSign = null;
   activeHouse = null;
@@ -996,6 +1044,7 @@ function updateInteractionPrompt() {
   activeNode = null;
   activeSign = null;
   activeHouse = null;
+  activeTeleportPad = null;
   activeCastleFeature = null;
   promptMode = "";
 
@@ -1018,6 +1067,18 @@ function updateInteractionPrompt() {
         dagger: "Press Z to inspect the dusty dagger"
       };
       setPrompt(prompts[castleFeature]);
+      return;
+    }
+
+    const pads = areas[currentAreaId].teleportPads || [];
+    const nearbyPad = pads.find(pad =>
+      Math.abs(player.x + player.width / 2 - (pad.x + 0.5) * config.tileSize) < config.tileSize
+      && Math.abs(player.y + player.height / 2 - (pad.y + 0.5) * config.tileSize) < config.tileSize);
+    if (nearbyPad) {
+      activeTeleportPad = nearbyPad;
+      promptMode = "teleport-pad";
+      const destination = areas[nearbyPad.target]?.name || "the next area";
+      setPrompt("Press Z to teleport " + nearbyPad.direction + " to " + destination);
       return;
     }
 
@@ -1081,6 +1142,7 @@ function usePrompt() {
   if (promptMode === "challenge-boss") return beginBossDialogue();
   if (promptMode === "boss-dialogue") return advanceBossDialogue();
   if (promptMode === "palace-stairs") return usePalaceStairs();
+  if (promptMode === "teleport-pad") return useTeleportPad();
   if (promptMode.startsWith("castle-")) interactWithCastle(activeCastleFeature);
 }
 

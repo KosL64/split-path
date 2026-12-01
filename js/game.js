@@ -544,13 +544,15 @@ function finishRestoration() {
   clearAttackTiming();
   clearSkillChecks();
   window.clearTimeout(battleTimer);
-  const reward = restoredEnemy.kind !== "boss" && restoredEnemy.visual === "flying" ? 10 : config.restoreReward;
+  const mountainCreature = azureMountainFloors.includes(currentAreaId) && restoredEnemy.kind !== "boss";
+  const reward = mountainCreature ? 0 : restoredEnemy.kind !== "boss" && restoredEnemy.visual === "flying" ? 10 : config.restoreReward;
   playerState.divinePoints += reward;
   const { area, remainingEnemies, areaCleared } = restoreMapEnemy(activeEnemy, currentAreaId);
   checkFullRestorationSticker();
   saveProgress(true);
   document.querySelector("#battle-enemy").classList.add("restored");
-  document.querySelector("#battle-message").textContent = `RESTORED! You earned ${reward} Divine Points.`;
+  document.querySelector("#battle-message").textContent = reward > 0
+    ? `RESTORED! You earned ${reward} Divine Points.` : "RESTORED! This mountain creature did not drop Divine Points.";
   updateHud();
 
   window.clearTimeout(restorationTimer);

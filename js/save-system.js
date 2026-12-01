@@ -76,7 +76,7 @@ function validSave(data) {
   if (!data || data.version !== saveVersion || !data.playerState || !data.world || !data.player
     || !areas[data.areaId] || typeof data.introComplete !== 'boolean' || typeof data.completed !== 'boolean'
     || !Number.isFinite(data.createdAt) || !Number.isFinite(data.updatedAt)
-    || Object.keys(data.world).length !== Object.keys(areas).length || Object.keys(data.world).some(id => !areas[id])
+    || Object.keys(data.world).some(id => !areas[id])
     || !Array.isArray(data.stickers) || data.stickers.some(id => typeof id !== 'string' || id.length > 48 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id))
     || !Number.isInteger(data.storyIndex) || data.storyIndex < 0 || data.storyIndex >= storySlides.length) return false;
   const primitive = value => ['string', 'boolean'].includes(typeof value) || (Number.isFinite(value) && Math.abs(value) <= 10000000);
@@ -100,9 +100,14 @@ function validSave(data) {
     || typeof data.dialogue.friendThanks !== 'boolean') return false;
   const ids = new Set();
   const knownNpcIds = new Set(talkableNpcRosterIds());
+  const newMountainAreas = new Set([...azureMountainFloors, 'azurePeak']);
   for (const [areaId, area] of Object.entries(areas)) {
     const state = data.world[areaId];
-    if (!state || typeof state.healed !== 'boolean' || !Array.isArray(state.enemies) || state.enemies.length > 200) return false;
+    if (!state) {
+      if (!newMountainAreas.has(areaId)) return false;
+      continue;
+    }
+    if (typeof state.healed !== 'boolean' || !Array.isArray(state.enemies) || state.enemies.length > 200) return false;
     for (const enemy of state.enemies) {
       if (!enemy || typeof enemy.id !== 'string' || ids.has(enemy.id) || !areas[enemy.originArea]
         || !['ground', 'flying', 'boss'].includes(enemy.visual) || typeof enemy.restored !== 'boolean'
@@ -221,7 +226,7 @@ function renderSaveSlots() {
       summary.textContent = `${data.completed ? 'Journey complete' : !data.introComplete ? 'New journey' : areas[data.areaId].name} · ${restored}/106 restored`;
       const date = document.createElement('span'); date.textContent = `Saved ${new Date(data.updatedAt).toLocaleString()}`;
       open.append(heading, summary, date);
-      const stickerNames = { patience: 'Waiting Game', 'night-plains': 'Pink at Night', 'rare-kyle': 'Too early Kyle!', 'full-restoration': 'Full Restoration', 'kyle-defeated': 'Recrowned', 'introverts-fear': 'Introverts Fear', 'i-didnt-hear-no-bell': "I Didn't Hear No Bell" };
+      const stickerNames = { patience: 'Waiting Game', 'night-plains': 'Pink at Night', 'rare-kyle': 'Too early Kyle!', 'full-restoration': 'Full Restoration', 'kyle-defeated': 'Recrowned', 'introverts-fear': 'Introverts Fear', 'i-didnt-hear-no-bell': "I Didn't Hear No Bell", 'sky-high': 'Sky High' };
       const stickerSprites = {
         patience: 'img/assets/stickers/waiting-game.png',
         'night-plains': 'img/assets/stickers/pink-at-night.png',
@@ -242,9 +247,21 @@ function renderSaveSlots() {
       });
     } else {
       summary.textContent = slot.status === 'empty' ? 'Empty slot · Begin a new journey' : 'This save cannot be loaded. Other saves are unaffected.';
-      open.append(heading, summary); open.disabled = slot.status === 'damaged';
+      open.append(heading, summary); open.disabled = false;
     }
-    open.addEventListener('click', () => selectSaveSlot(index)); card.append(open);
+    open.type = 'button';
+    open.setAttribute('aria-label', 'Open Save ' + (index + 1));
+    open.addEventListener('click', () => {
+      try {
+        selectSaveSlot(index);
+      } catch (error) {
+        loadingSave = false;
+        activeSaveSlot = null;
+        console.error('Could not open Save ' + (index + 1), error);
+        saveNotice('Save ' + (index + 1) + ' could not open: ' + (error?.message || 'unknown error') + '. Your save data was not deleted.', true);
+      }
+    });
+    card.append(open);
     if (slot.status !== 'empty') {
       const trash = document.createElement('button'); trash.className = 'save-delete'; trash.dataset.deleteSlot = index;
       trash.setAttribute('aria-label', `Delete Save ${index + 1}`);
@@ -257,7 +274,10 @@ function renderSaveSlots() {
 
 function selectSaveSlot(index) {
   const slot = readSaveSlot(index);
-  if (slot.status === 'damaged') return;
+  if (slot.status === 'damaged') {
+    saveNotice('Save ' + (index + 1) + ' did not pass the save checks. The file has not been changed.', true);
+    return;
+  }
   loadingSave = true;
   activeSaveSlot = null;
   resetGame();
