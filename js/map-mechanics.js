@@ -19,6 +19,7 @@ let activeNode = null;
 let activeSign = null;
 let activeHouse = null;
 let activeTeleportPad = null;
+let activeStairs = null;
 let bossDialogue = [];
 let bossDialogueIndex = 0;
 let activeCastleFeature = null;
@@ -524,12 +525,12 @@ function useTeleportPad() {
 }
 
 function usePalaceStairs() {
-  const stairs = areas[currentAreaId].stairs;
+  const stairs = activeStairs || (Array.isArray(areas[currentAreaId].stairs) ? areas[currentAreaId].stairs[0] : areas[currentAreaId].stairs);
   if (!stairs) return;
   finishAreaDeparture();
   enterArea(stairs.target);
-  player.x = stairs.arrival.x * config.tileSize + 2;
-  player.y = stairs.arrival.y * config.tileSize;
+  player.x = stairs.arrival.x * config.tileSize + (config.tileSize - player.width) / 2;
+  player.y = stairs.arrival.y * config.tileSize + 2;
   updateCamera();
 }
 
@@ -545,6 +546,7 @@ function clearInteractionState() {
   activeNode = null;
   activeSign = null;
   activeHouse = null;
+  activeStairs = null;
   activeCastleFeature = null;
   bossDialogue = [];
   bossDialogueIndex = 0;
@@ -1045,6 +1047,7 @@ function updateInteractionPrompt() {
   activeSign = null;
   activeHouse = null;
   activeTeleportPad = null;
+  activeStairs = null;
   activeCastleFeature = null;
   promptMode = "";
 
@@ -1082,11 +1085,15 @@ function updateInteractionPrompt() {
       return;
     }
 
-    const stairs = areas[currentAreaId].stairs;
-    if (stairs && Math.abs(player.x + player.width / 2 - (stairs.x + 0.5) * config.tileSize) < config.tileSize
-      && Math.abs(player.y + player.height / 2 - (stairs.y + 0.5) * config.tileSize) < config.tileSize) {
+    const stairsList = areas[currentAreaId].stairs;
+    const nearbyStairs = (Array.isArray(stairsList) ? stairsList : stairsList ? [stairsList] : []).find(stairs =>
+      Math.abs(player.x + player.width / 2 - (stairs.x + 0.5) * config.tileSize) < config.tileSize
+      && Math.abs(player.y + player.height / 2 - (stairs.y + 0.5) * config.tileSize) < config.tileSize);
+    if (nearbyStairs) {
+      activeStairs = nearbyStairs;
       promptMode = "palace-stairs";
-      setPrompt(currentAreaId === "palaceUpper" ? "Press Z to go downstairs" : "Press Z to climb to Kyle's chamber");
+      setPrompt(nearbyStairs.direction === "up" ? "Press Z to climb to the next floor" : nearbyStairs.direction === "down"
+        ? "Press Z to go down one floor" : currentAreaId === "palaceUpper" ? "Press Z to go downstairs" : "Press Z to climb to Kyle's chamber");
       return;
     }
 

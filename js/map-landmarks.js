@@ -11,6 +11,24 @@ const environmentState = { springSince: null, cloudSince: null };
 const azureMountainFloors = Array.from({ length: 10 }, (_, index) => "azureMountainFloor" + (index + 1));
 let landscapeReachableTiles = new Set();
 
+function isAzureMountainArea(areaId = currentAreaId) {
+  return areaId === "azureMountain" || areaId === "azurePeak" || azureMountainFloors.includes(areaId);
+}
+
+function isAzureWinterNight(date = new Date()) {
+  const month = date.getMonth();
+  const day = date.getDate();
+  const winterDate = (month === 11 && day >= 21) || month === 0 || month === 1 || (month === 2 && day <= 20);
+  const minutes = date.getHours() * 60 + date.getMinutes();
+  return winterDate && (minutes >= 18 * 60 + 30 || minutes <= 7 * 60 + 30);
+}
+
+function azureMountainIsSnowing(areaId = currentAreaId) {
+  if (!isAzureMountainArea(areaId) || areaId === "azurePeak") return false;
+  const floor = areas[areaId]?.mountainFloor;
+  return floor === 10 || isAzureWinterNight();
+}
+
 function initializeLandscapeReachability() {
   // Cache traversable player configurations before spawning enemies, with villages locked.
   const start = [73, 13];
@@ -394,6 +412,47 @@ function drawWorldAtmosphere() {
   for (let i = 0; i < 10; i += 1) {
     ctx.beginPath();
     ctx.ellipse(x + 18 + i * 33, y + 36 + (i % 3) * 17, 43, 35, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawAzureMountainClouds() {
+  ctx.save();
+  ctx.fillStyle = "rgba(240,248,250,.88)";
+  const edge = 24;
+  for (let i = 0; i < 12; i += 1) {
+    const x = i * 76 - 14;
+    const y = (i % 2) * 9 - 16;
+    ctx.beginPath();
+    ctx.ellipse(x + 28, y + edge, 45, 25, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + 64, y + edge + 5, 38, 21, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(x + 28, canvas.height - edge, 45, 25, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + 64, canvas.height - edge + 5, 38, 21, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let i = 0; i < 8; i += 1) {
+    const y = i * 74 - 12;
+    ctx.beginPath();
+    ctx.ellipse(edge, y + 24, 28, 43, 0, 0, Math.PI * 2);
+    ctx.ellipse(canvas.width - edge, y + 24, 28, 43, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawAzureMountainSnow() {
+  const time = performance.now();
+  ctx.save();
+  ctx.fillStyle = "rgba(255,255,255,.88)";
+  for (let i = 0; i < 52; i += 1) {
+    const x = (i * 83 + Math.sin(time / 1100 + i) * 13) % canvas.width;
+    const y = (i * 47 + time * (0.018 + (i % 4) * 0.004)) % canvas.height;
+    const radius = i % 7 === 0 ? 3 : 1.8;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();
