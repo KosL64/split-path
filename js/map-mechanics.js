@@ -50,7 +50,7 @@ const castleState = {
 // Combat reports restoration here; map progression owns the resulting world changes.
 function restoreMapEnemy(enemy, areaId) {
   enemy.restored = true;
-  if (enemy.kind !== "boss") restoredEnemyAreas.add(areaId);
+  if (enemy.kind !== "boss" && ["sylvan", "azureApex", "controlledPlains"].includes(areaId)) restoredEnemyAreas.add(areaId);
   if (areaId === "controlledPlains" && enemy.visual !== "flying" && enemy.kind !== "boss" && !firstControlledPlainsCubeId) {
     firstControlledPlainsCubeId = enemy.id;
   }

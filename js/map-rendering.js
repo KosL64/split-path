@@ -160,7 +160,7 @@ function drawTile(tile, x, y, healed, areaId) {
     }
   }
   const grassy = (["sylvan", "sylvanVillage"].includes(areaId) && sylvanGrassPattern)
-    || (["azureApex", "azureVillage", "azureMountain"].includes(areaId) && azureGroundPattern);
+    || ((["azureApex", "azureVillage"].includes(areaId) || isAzureMountainArea(areaId)) && azureGroundPattern);
   ctx.fillStyle = healed ? palette.healedFloor : palette.floor;
   if (!grassy) ctx.fillRect(x, y, size, size);
 
