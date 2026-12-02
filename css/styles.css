@@ -787,3 +787,36 @@ meter {
 @media (max-width: 480px) {
   .divine-path-health .upgrade-children { grid-template-columns: 1fr; }
 }
+
+.title-buttons { display: grid; gap: 12px; width: min(100%, 280px); }
+.options-panel { width: min(100%, 760px); padding: 28px; border: 2px solid var(--line); border-radius: 12px; background: var(--panel); box-shadow: 0 24px 80px rgba(0,0,0,.36); }
+.options-panel h2 { margin: 26px 0 10px; font-size: 1.25rem; }
+.options-panel h2 small { display: block; margin-top: 6px; color: var(--muted); font-size: .85rem; font-weight: 400; }
+.option-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 58px; border-bottom: 1px solid var(--line); }
+.option-row input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--gold); }
+.option-row input[type="range"] { width: min(45%, 260px); accent-color: var(--gold); }
+.option-row output { display: inline-block; min-width: 48px; margin-left: 8px; color: var(--gold); text-align: right; }
+.controls-list { display: grid; gap: 7px; }
+.control-binding { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: rgba(0,0,0,.12); }
+.control-binding button { min-width: 112px; }
+.control-binding button.waiting { border-color: var(--gold); color: var(--gold); }
+.option-actions { display: flex; justify-content: space-between; gap: 12px; margin-top: 22px; }
+.kyle-joke { margin-top: 20px; padding: 18px; text-align: center; border: 1px solid var(--line); border-radius: 10px; }
+.kyle-joke img { display: block; max-width: min(100%, 360px); max-height: 42vh; object-fit: contain; margin: 0 auto; }
+.battle-targets { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin-top: 4px; }
+.battle-target { display: grid; gap: 5px; min-width: 0; padding: 9px 12px; text-align: left; background: #201e25; }
+.battle-target span { color: var(--ink); }
+.battle-target small { color: var(--muted); font-weight: 400; }
+.battle-target meter { height: 14px; }
+.battle-target.selected { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(242,201,95,.18); }
+.battle-target.stunned span::after { content: " · stunned"; color: var(--aqua); font-size: .8em; }
+#battle-target-cancel { justify-self: center; margin-top: 8px; }
+@media (max-width: 600px) {
+  .options-panel { padding: 20px 16px; }
+  .option-actions { flex-wrap: wrap; }
+  .option-actions button { flex: 1; }
+  .battle-targets { grid-template-columns: 1fr 1fr; }
+}
+
+.option-row > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.option-row > span small { flex-basis: 100%; color: var(--muted); font-weight: 400; }

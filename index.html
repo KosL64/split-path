@@ -9,11 +9,34 @@
 <body>
   <main id="app">
     <section id="title-screen" class="screen active">
-      <img class="hero-art" src="Split-Path_Cover_Art.png" width="288" height="386" alt="Split Path cover art by Luciano" />
+      <script>
+        (() => {
+          let teaQueenCover = false;
+          try {
+            teaQueenCover = JSON.parse(localStorage.getItem("splitPathOptions") || "null")?.teaQueenCover === true;
+          } catch {}
+          document.write(teaQueenCover
+            ? '<img class="hero-art" src="img/assets/kyle-tea-cover.png" width="459" height="587" alt="Tea Queen cover art" />'
+            : '<img class="hero-art" src="Split-Path_Cover_Art.png" width="288" height="386" alt="Split Path cover art by Luciano" />');
+        })();
+      </script>
       <div class="title-panel">
         <h1>Split Path</h1>
         <p>Restore the land. Reclaim the crown. Choose your path.</p>
-        <button id="play-button" class="primary-button">Play</button>
+        <div class="title-buttons"><button id="play-button" class="primary-button">Play</button><button id="options-button">Options</button></div>
+      </div>
+    </section>
+
+    <section id="options-screen" class="screen" aria-labelledby="options-heading">
+      <div class="options-panel">
+        <p class="eyebrow">Make it yours</p><h1 id="options-heading">Options</h1>
+        <label class="option-row"><span>Enable double battles?</span><input id="double-battles-option" type="checkbox"></label>
+        <label class="option-row"><span>Audio volume (for future music) <output id="audio-volume-value">35%</output><small>There is no game audio yet.</small></span><input id="audio-volume-option" type="range" min="0" max="100" value="35"></label>
+        <label class="option-row"><span>Auto-run (tap sprint to toggle)</span><input id="auto-run-option" type="checkbox"></label>
+        <h2>Controls <small>Choose a key, then press its new key.</small></h2>
+        <div id="controls-list" class="controls-list"></div>
+        <p id="options-status" role="status" aria-live="polite"></p>
+        <div class="option-actions"><button id="kyle-joke-button" type="button" aria-pressed="false">??? (OFF)</button><button id="options-back" class="primary-button">Back to title</button></div>
       </div>
     </section>
 
@@ -62,7 +85,7 @@
         <div id="interaction-prompt" class="hidden"></div>
       </div>
 
-      <p class="control-strip">Move: WASD or Arrows | Sprint: Shift or X | Enter/Talk/Exit: Z or Enter | Divine Path: U</p>
+      <p id="control-strip" class="control-strip"></p>
     </section>
 
     <section id="battle-screen" class="screen">
@@ -80,12 +103,14 @@
             <span id="player-health">20 / 20</span>
           </label>
           <label>
-            Enemy Control
+            Selected Target
             <meter id="enemy-control-meter" min="0" max="12" value="12"></meter>
             <span id="enemy-control">12</span>
           </label>
         </div>
 
+        <div id="battle-targets" class="battle-targets hidden" aria-label="Battle targets"></div>
+        <button id="battle-target-cancel" class="hidden" type="button">Cancel target choice</button>
         <p id="battle-message">A controlled cube blocks the path.</p>
 
         <div id="attack-timing">

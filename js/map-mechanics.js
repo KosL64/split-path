@@ -554,6 +554,7 @@ function clearInteractionState() {
   dialogueUntil = 0;
   promptMode = "";
   activeEnemy = null;
+  battleEnemies = []; pendingBattleAction = null; targetPickerOpen = false;
   activeTeleportPad = null;
   activeNode = null;
   activeSign = null;
@@ -569,10 +570,10 @@ function movePlayer() {
   let horizontal = 0;
   let vertical = 0;
 
-  if (keys.has("arrowleft") || keys.has("a")) horizontal -= 1;
-  if (keys.has("arrowright") || keys.has("d")) horizontal += 1;
-  if (keys.has("arrowup") || keys.has("w")) vertical -= 1;
-  if (keys.has("arrowdown") || keys.has("s")) vertical += 1;
+  if (keyIsDown("moveLeft")) horizontal -= 1;
+  if (keyIsDown("moveRight")) horizontal += 1;
+  if (keyIsDown("moveUp")) vertical -= 1;
+  if (keyIsDown("moveDown")) vertical += 1;
 
   if ((horizontal || vertical) && castleState.sitting) standFromThrone();
 
@@ -592,7 +593,7 @@ function movePlayer() {
 }
 
 function isSprinting() {
-  return keys.has("x") || keys.has("shift");
+  return autoSprint || keyIsDown("sprint");
 }
 
 function attemptMove(deltaX, deltaY) {

@@ -173,7 +173,7 @@ function captureSave() {
 function saveProgress(restorationComplete = false) {
   if (activeSaveSlot === null || loadingSave || !saveSession) return;
   if (!['game', 'upgrades', 'story', 'credits'].includes(currentScreen)
-    && !(restorationComplete && currentScreen === 'battle' && activeEnemy?.restored)) return;
+    && !(restorationComplete && currentScreen === 'battle' && (activeEnemy?.restored || battleEnemies.some(enemy => enemy.restored)))) return;
   const raw = JSON.stringify(captureSave());
   memorySaveSlots[activeSaveSlot] = raw;
   try { localStorage.setItem(saveKey(activeSaveSlot), raw); }
@@ -363,7 +363,6 @@ function initializeSaveSystem() {
       activeSaveSlot = pending.index; dialog.close(); renderStory(); showScreen('story');
     }
   });
-  document.querySelector('#save-back').addEventListener('click', () => showScreen('title'));
   window.setInterval(saveProgress, 5000);
   window.addEventListener('pagehide', () => saveProgress());
   document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); saveProgress(); } });
