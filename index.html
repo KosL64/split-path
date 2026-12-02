@@ -33,8 +33,12 @@
         <label class="option-row"><span>Enable double battles?</span><input id="double-battles-option" type="checkbox"></label>
         <label class="option-row"><span>Audio volume (for future music) <output id="audio-volume-value">35%</output><small>There is no game audio yet.</small></span><input id="audio-volume-option" type="range" min="0" max="100" value="35"></label>
         <label class="option-row"><span>Auto-run (tap sprint to toggle)</span><input id="auto-run-option" type="checkbox"></label>
-        <h2>Controls <small>Choose a key, then press its new key.</small></h2>
-        <div id="controls-list" class="controls-list"></div>
+        <details class="controls-disclosure">
+          <summary>Controls <small>View or change your keys</small></summary>
+          <p class="controls-hint">Choose a key, then press its new key.</p>
+          <div id="controls-list" class="controls-list"></div>
+          <button id="controls-reset" type="button" class="controls-reset">Reset to default controls</button>
+        </details>
         <p id="options-status" role="status" aria-live="polite"></p>
         <div class="option-actions"><button id="kyle-joke-button" type="button" aria-pressed="false">??? (OFF)</button><button id="options-back" class="primary-button">Back to title</button></div>
       </div>

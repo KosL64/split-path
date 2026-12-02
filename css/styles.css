@@ -790,13 +790,17 @@ meter {
 
 .title-buttons { display: grid; gap: 12px; width: min(100%, 280px); }
 .options-panel { width: min(100%, 760px); padding: 28px; border: 2px solid var(--line); border-radius: 12px; background: var(--panel); box-shadow: 0 24px 80px rgba(0,0,0,.36); }
-.options-panel h2 { margin: 26px 0 10px; font-size: 1.25rem; }
-.options-panel h2 small { display: block; margin-top: 6px; color: var(--muted); font-size: .85rem; font-weight: 400; }
+.controls-disclosure { margin-top: 22px; border: 1px solid var(--line); border-radius: 9px; background: rgba(0,0,0,.12); }
+.controls-disclosure summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; cursor: pointer; font-size: 1.05rem; font-weight: 700; }
+.controls-disclosure summary::marker { color: var(--gold); }
+.controls-disclosure summary small { color: var(--muted); font-size: .82rem; font-weight: 400; }
+.controls-hint { margin: 0 14px 10px; color: var(--muted); font-size: .9rem; }
+.controls-list { display: grid; gap: 7px; padding: 0 12px; }
+.controls-reset { display: block; margin: 12px; }
 .option-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 58px; border-bottom: 1px solid var(--line); }
 .option-row input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--gold); }
 .option-row input[type="range"] { width: min(45%, 260px); accent-color: var(--gold); }
 .option-row output { display: inline-block; min-width: 48px; margin-left: 8px; color: var(--gold); text-align: right; }
-.controls-list { display: grid; gap: 7px; }
 .control-binding { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: rgba(0,0,0,.12); }
 .control-binding button { min-width: 112px; }
 .control-binding button.waiting { border-color: var(--gold); color: var(--gold); }

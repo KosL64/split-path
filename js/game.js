@@ -930,6 +930,13 @@ document.querySelector("#audio-volume-option").addEventListener("input", event =
 document.querySelector("#auto-run-option").addEventListener("change", event => {
   gameOptions.autoRun = event.target.checked; autoSprint = false; keys.clear(); saveGameOptions();
 });
+document.querySelector("#controls-reset").addEventListener("click", () => {
+  bindingCaptureAction = null;
+  gameOptions.controls = JSON.parse(JSON.stringify(optionDefaults.controls));
+  saveGameOptions();
+  renderOptions();
+  document.querySelector("#options-status").textContent = "Controls reset to default.";
+});
 document.querySelector("#kyle-joke-button").addEventListener("click", () => {
   gameOptions.teaQueenCover = !gameOptions.teaQueenCover;
   saveGameOptions(); applyTitleCover(); renderOptions();
