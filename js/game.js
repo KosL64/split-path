@@ -19,7 +19,7 @@ const upgradeDefinitions = {
   strengthen: { cost: 15, requires: "greaterHealth", path: "health", tier: 3, choiceGroup: "greaterHealthTier3", choiceLimit: 2 },
   healOverTime: { cost: 15, requires: "greaterHealth", path: "health", tier: 3, choiceGroup: "greaterHealthTier3", choiceLimit: 2 },
   dodge: { cost: 15, requiresAny: ["greaterDefense", "thorns"], path: "defense", tier: 3 },
-  flurry: { cost: 15, requiresAll: ["lightSpell2", "doubleAttack", "critRate"], path: "damage", tier: 4, attackBonus: 10 },
+  flurry: { cost: 15, requiresAny: ["lightSpell2", "doubleAttack", "critRate"], path: "damage", tier: 4, attackBonus: 10 },
   soulSpell3: { cost: 15, requires: "soulSpell2", path: "damage", tier: 4, attackBonus: 10, choiceGroup: "soulSpellTier4", choiceLimit: 1 },
   soulBomb: { cost: 15, requires: "soulSpell2", path: "damage", tier: 4, attackBonus: 10, choiceGroup: "soulSpellTier4", choiceLimit: 1 },
   poison: { cost: 15, requires: "wither", path: "health", tier: 4, healthBonus: 10, choiceGroup: "poisonTier4", choiceLimit: 1 },
@@ -531,7 +531,8 @@ function performPlayerAttack(action) {
   document.querySelector("#battle-message").textContent = "Your attack is ready.";
   updateBattleStats();
   const startedAt = performance.now();
-  pendingAttack = { enemy: activeEnemy, power, extraHeal: action.extraHeal, hitCount, doubleStrike, canDouble: !!action.canDouble, verb: action.verb,
+  pendingAttack = { enemy: activeEnemy, power, extraHeal: action.extraHeal ?? 0, hitCount, critical, doubleStrike, canDouble: !!action.canDouble, verb: action.verb,
+    flurryEligible: action.name === "Attack" || action.name === "Light Spell",
     stunTurns: action.stunTurns || 0, areaAttack: !!action.areaAttack, starfall: !!action.starfall, startedAt, deadline: startedAt + attackTimingDuration };
   const timing = document.querySelector("#attack-timing"); timing.classList.remove("timing-open"); void timing.offsetWidth; timing.classList.add("timing-open");
   document.querySelector("#attack-boost").disabled = false; attackTimingTimer = window.setTimeout(resolvePlayerAttack, attackTimingDuration);
@@ -554,18 +555,22 @@ function clearAttackTiming() {
 
 function resolvePlayerAttack(bonus = 0) {
   if (!pendingAttack) return;
-  const { enemy, power: basePower, extraHeal, hitCount, critical, doubleStrike: pendingDoubleStrike, canDouble, verb, stunTurns, areaAttack, starfall } = pendingAttack;
+  const { enemy, power: basePower, extraHeal, hitCount, critical, doubleStrike: pendingDoubleStrike, canDouble, flurryEligible, verb, stunTurns, areaAttack, starfall } = pendingAttack;
   clearAttackTiming();
   if (currentScreen !== "battle" || enemy !== activeEnemy || enemy.restored) return;
-  const flurry = playerState.upgrades.flurry && bonus === 0.25;
+  const flurry = playerState.upgrades.flurry && flurryEligible && bonus === 0.25;
   const doubleStrike = canDouble && playerState.upgrades.flurry && playerState.doubleAttack
     ? Math.random() < (flurry ? 0.075 : 0.15) : pendingDoubleStrike;
   let power = Math.round(basePower * (1 + bonus));
   let effectiveHitCount = hitCount;
   if (flurry) {
-    const lightSpellHit = damageAfterEnemyDefense(currentAttackPower() + 2 + playerState.lightSpellBonus, enemy.defense);
-    power = Math.max(1, lightSpellHit - 3) * 4 * (doubleStrike ? 6 : 4);
+    const spellAttack = Math.round((currentAttackPower() + 2 + playerState.lightSpellBonus) * (1 + battleAttackBoost));
+    const lightSpellHit = damageAfterEnemyDefense(critical ? spellAttack * 2 : spellAttack, enemy.defense);
     effectiveHitCount = doubleStrike ? 6 : 4;
+    power = Math.max(1, lightSpellHit - 3) * effectiveHitCount;
+  } else if (doubleStrike && !pendingDoubleStrike) {
+    power *= 2;
+    effectiveHitCount = 2;
   }
   const damageTargets = areaAttack ? livingBattleEnemies() : [enemy];
   damageTargets.forEach(target => { target.control = Math.max(0, target.control - power); });
@@ -580,11 +585,11 @@ function resolvePlayerAttack(bonus = 0) {
   } else if (stunTurns > 0) {
     enemy.stunTurns = stunTurns; stunnedEnemies.push(enemy);
   }
-  const timingText = bonus === 0.25 ? "Perfect! +25%. " : bonus === 0.2 ? "Center hit! +20%. " : "";
+  const timingText = bonus === 0.25 ? (flurry ? "Perfect! " : "Perfect! +25%. ") : bonus === 0.2 ? "Center hit! +20%. " : "";
   const stunText = stunnedEnemies.length ? " Stuns " + stunnedEnemies.map(target => target.battleLabel || target.name).join(", ") + " for " + stunTurns + " turn" + (stunTurns === 1 ? "." : "s.") : "";
   const damageText = areaAttack
     ? verb + " hits all " + damageTargets.length + " enemies for " + power + " Control each."
-    : (flurry ? "Flurry" : verb) + " reduces Control by " + power + ".";
+    : (flurry ? "Flurry (" + effectiveHitCount + " hits)" : verb) + " reduces Control by " + power + ".";
   document.querySelector("#battle-message").textContent = timingText + (critical ? "Critical hit! " : "") + damageText + stunText + (doubleStrike ? " Double attack!" : "");
   updateBattleStats();
   if (playerState.upgrades.poison && playerState.lifeSteal) {
@@ -756,7 +761,7 @@ function buyUpgrade(type) {
   if (playerState.upgrades[type]) { document.querySelector("#upgrade-message").textContent = "That path step is already chosen."; return; }
   if (upgrade.requires && !playerState.upgrades[upgrade.requires]) { document.querySelector("#upgrade-message").textContent = "Choose the earlier step on that path first."; return; }
   if (upgrade.requiresAll && !upgrade.requiresAll.every((id) => playerState.upgrades[id])) { document.querySelector("#upgrade-message").textContent = "Choose all required upgrades first."; return; }
-  if (upgrade.requiresAny && !upgrade.requiresAny.some((id) => playerState.upgrades[id])) { document.querySelector("#upgrade-message").textContent = "Choose Greater Defense or Thorns first."; return; }
+  if (upgrade.requiresAny && !upgrade.requiresAny.some((id) => playerState.upgrades[id])) { document.querySelector("#upgrade-message").textContent = "Choose one of the connected earlier upgrades first."; return; }
   if (upgrade.conflictsWith && playerState.upgrades[upgrade.conflictsWith]) { document.querySelector("#upgrade-message").textContent = "That branch is locked because you chose the other path."; return; }
   const choicesUsed = upgrade.choiceGroup ? Object.keys(upgradeDefinitions).filter((id) => upgradeDefinitions[id].choiceGroup === upgrade.choiceGroup && playerState.upgrades[id]).length : 0;
   if (upgrade.choiceGroup && choicesUsed >= upgrade.choiceLimit) { document.querySelector("#upgrade-message").textContent = "You can choose only two upgrades from this branch."; return; }

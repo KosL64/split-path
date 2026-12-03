@@ -8,6 +8,7 @@ const { pathToFileURL } = require('node:url');
 const verifyBranchIntegration = require('./integration-checks.cjs');
 const verifySaveSystem = require('./save-checks.cjs');
 const verifyCurrentFixes = require('./options-combat-checks.cjs');
+const verifyFlurryAndVisibility = require('./flurry-visibility-checks.cjs');
 
 let playwright;
 try { playwright = require('playwright'); }
@@ -1157,6 +1158,14 @@ async function verifyAzureMountainUpdate(page, label) {
     browser = await playwright.chromium.launch({ headless: true, channel: process.env.PLAYWRIGHT_CHANNEL || 'msedge' });
     const origin = `http://127.0.0.1:${server.address().port}`;
     const desktop = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    if (process.argv.includes('--flurry-only')) {
+      await desktop.goto(origin + '/index.html');
+      await verifyFlurryAndVisibility(desktop, 'desktop');
+      const mobile = await browser.newPage({ viewport: { width: 390, height: 844 } });
+      await mobile.goto(pathToFileURL(path.join(root, 'index.html')).href);
+      await verifyFlurryAndVisibility(mobile, 'mobile-local');
+      return;
+    }
     if (process.argv.includes('--current-fixes-only')) {
       await desktop.goto(origin + '/index.html');
       await verifyCurrentFixes(desktop, 'desktop');

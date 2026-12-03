@@ -629,17 +629,20 @@ meter {
 
 /* Original .enemy-cube styling above remains the missing-image/revert fallback. */
 .enemy-cube.sprite-enemy {
-  height: 140px; max-width: 100%; border: 0; border-radius: 0;
-  background-color: transparent; background-position: center; background-size: contain;
-  background-repeat: no-repeat; box-shadow: none;
+  height: 140px; max-width: 100%; border: 1px solid #81798b; border-radius: 14px; padding: 6px;
+  background-color: #605968; background-position: center; background-size: contain;
+  background-origin: content-box; background-repeat: no-repeat; box-shadow: none;
 }
 .enemy-cube.sprite-enemy::before, .enemy-cube.sprite-enemy::after { display: none; }
-.enemy-cube.sprite-enemy.flying-enemy { background-position: center top; background-size: auto 80%; }
+.enemy-cube.sprite-enemy.flying-enemy { height: 176px; background-position: center top; background-size: auto 100%; }
 .enemy-cube.sprite-enemy.flying-enemy::after {
   display: block; top: auto; bottom: 0; left: 20%; right: auto;
   width: 60%; height: 8px; border-radius: 50%; background: rgba(0,0,0,.4);
 }
-@media (max-width: 600px) { .enemy-cube.sprite-enemy { height: 100px; } }
+@media (max-width: 600px) {
+  .enemy-cube.sprite-enemy { height: 100px; }
+  .enemy-cube.sprite-enemy.flying-enemy { height: 132px; }
+}
 
 .tree-node strong {
   display: grid;
@@ -858,7 +861,8 @@ meter {
 .multi-enemy-face.restored::before,
 .multi-enemy-face.restored::after { background: #34313b; }
 .multi-enemy-face.soul { border-radius: 50%; }
-.multi-enemy-face.sprite-enemy { width: 88px; height: 100px; border-radius: 0; background-color: transparent; box-shadow: none; }
+.multi-enemy-face.sprite-enemy { width: 88px; height: 100px; border-radius: 12px; background-color: #605968; box-shadow: none; }
+.multi-enemy-face.sprite-enemy.flying-enemy { height: 128px; }
 .multi-enemy-stats { color: var(--muted); font-size: .85rem; }
 .multi-enemy-card.restored { opacity: .58; }
 @media (max-width: 600px) {
@@ -871,6 +875,7 @@ meter {
   .multi-enemy-formation { grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 8px; }
   .multi-enemy-face { width: 70px; height: 64px; }
   .multi-enemy-face.sprite-enemy { width: 70px; height: 80px; }
+  .multi-enemy-face.sprite-enemy.flying-enemy { height: 108px; }
 }
 
 .option-row > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

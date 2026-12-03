@@ -62,6 +62,17 @@ reset, spells and timing bonuses when merging.
 
 ## Verification
 
+Run `node tests/map-regression.cjs --flurry-only` for real Flurry purchases
+through Crit Rate, Double Attack or Light Spell 2, exact damage/hit counts,
+critical and double attacks, spell exclusions and desktop/mobile portraits.
+Flurry requires any one of these connected upgrades; earlier branch choices
+remain exclusive. Perfect Attack/Light Spell timing replaces that action with
+four Light Spell hits (six on a Double Attack proc at 7.5%), each dealing normal
+Light Spell damage minus three, with a minimum of one. Soul Spell and Starfall
+keep their own effects. Ordinary non-perfect Double Attacks retain both hits.
+Both ordinary enemy portraits have a solid lighter backdrop; only flying
+portraits are enlarged. Classic fallback and boss artwork remain separate.
+
 The December movement/combat corrections can be checked with
 `node tests/map-regression.cjs --current-fixes-only`. This exercises fresh-game
 keyboard input, held and toggled sprint, remapping, both +10 defense purchases,
