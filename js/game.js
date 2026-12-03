@@ -19,9 +19,9 @@ const upgradeDefinitions = {
   strengthen: { cost: 15, requires: "greaterHealth", path: "health", tier: 3, choiceGroup: "greaterHealthTier3", choiceLimit: 2 },
   healOverTime: { cost: 15, requires: "greaterHealth", path: "health", tier: 3, choiceGroup: "greaterHealthTier3", choiceLimit: 2 },
   dodge: { cost: 15, requiresAny: ["greaterDefense", "thorns"], path: "defense", tier: 3 },
-  flurry: { cost: 15, requiresAll: ["lightSpell2", "doubleAttack", "critRate"], path: "damage", tier: 4, attackBonus: 5 },
-  soulSpell3: { cost: 15, requires: "soulSpell2", path: "damage", tier: 4, attackBonus: 5, choiceGroup: "soulSpellTier4", choiceLimit: 1 },
-  soulBomb: { cost: 15, requires: "soulSpell2", path: "damage", tier: 4, attackBonus: 5, choiceGroup: "soulSpellTier4", choiceLimit: 1 },
+  flurry: { cost: 15, requiresAll: ["lightSpell2", "doubleAttack", "critRate"], path: "damage", tier: 4, attackBonus: 10 },
+  soulSpell3: { cost: 15, requires: "soulSpell2", path: "damage", tier: 4, attackBonus: 10, choiceGroup: "soulSpellTier4", choiceLimit: 1 },
+  soulBomb: { cost: 15, requires: "soulSpell2", path: "damage", tier: 4, attackBonus: 10, choiceGroup: "soulSpellTier4", choiceLimit: 1 },
   poison: { cost: 15, requires: "wither", path: "health", tier: 4, healthBonus: 10, choiceGroup: "poisonTier4", choiceLimit: 1 },
   venom: { cost: 15, requires: "wither", path: "health", tier: 4, healthBonus: 10, choiceGroup: "poisonTier4", choiceLimit: 1 },
   strengthen2: { cost: 15, requires: "strengthen", path: "health", tier: 4, healthBonus: 10 },
@@ -135,6 +135,14 @@ function showScreen(name) {
   screens[name] = nextScreen;
   Object.values(screens).filter(screen => screen?.classList).forEach(screen => screen.classList.remove("active"));
   nextScreen.classList.add("active"); currentScreen = name; keys.clear();
+  if (name === "game") {
+    nextScreen.focus({ preventScroll: true });
+    window.setTimeout(() => {
+      if (currentScreen !== "game") return;
+      keys.clear();
+      nextScreen.focus({ preventScroll: true });
+    }, 0);
+  }
   if (["game", "upgrades", "credits", "story"].includes(name)) saveProgress();
 }
 
@@ -182,6 +190,42 @@ function updateBattleEnemyDisplay() {
   }
 }
 
+function updateMultiBattleDisplay() {
+  const stage = document.querySelector(".battle-stage");
+  const formation = document.querySelector("#multi-enemy-formation");
+  const playerStats = document.querySelector("#multi-player-stats");
+  const multi = battleEnemies.length > 1;
+  stage.classList.toggle("multi-battle", multi);
+  formation.classList.toggle("hidden", !multi);
+  playerStats.classList.toggle("hidden", !multi);
+  if (!multi) return;
+
+  const playerMeter = playerStats.querySelector("meter");
+  playerMeter.max = playerState.maxHealth;
+  playerMeter.value = playerState.health;
+  formation.replaceChildren();
+  battleEnemies.forEach((enemy, index) => {
+    const card = document.createElement("div");
+    const isSoul = enemy.visual === "flying";
+    card.className = "multi-enemy-card" + (enemy === activeEnemy ? " targeted" : "") + (enemy.restored || enemy.control <= 0 ? " restored" : "");
+    card.style.setProperty("--enemy-index", index);
+    const name = document.createElement("span");
+    name.className = "multi-enemy-name";
+    name.textContent = enemy.battleLabel || enemy.name || "Enemy";
+    const face = document.createElement("div");
+    face.className = "battle-cube enemy-cube multi-enemy-face" + (isSoul ? " soul" : "") + (enemy === activeEnemy ? " targeted" : "");
+    card.style.marginTop = Math.min(index, 3) * 22 + "px";
+    const meter = document.createElement("meter");
+    meter.min = 0; meter.max = enemy.controlMax || 1; meter.value = Math.max(0, enemy.control || 0);
+    meter.setAttribute("aria-label", (enemy.battleLabel || "Enemy") + " health");
+    const stats = document.createElement("span");
+    stats.className = "multi-enemy-stats";
+    stats.textContent = "Stats";
+    card.append(name, face, meter, stats);
+    formation.append(card);
+  });
+}
+
 function chooseBattleTarget(enemy) {
   if (!enemy || enemy.restored || battleBusy) return;
   activeEnemy = enemy; updateBattleEnemyDisplay(); updateBattleStats();
@@ -194,8 +238,9 @@ function chooseBattleTarget(enemy) {
 function updateBattleTargets() {
   const list = document.querySelector("#battle-targets");
   const cancel = document.querySelector("#battle-target-cancel");
-  list.replaceChildren(); list.classList.toggle("hidden", battleEnemies.length <= 1);
-  cancel.classList.toggle("hidden", !targetPickerOpen);
+  const canChooseTarget = targetPickerOpen && livingBattleEnemies().length > 1;
+  list.replaceChildren(); list.classList.toggle("hidden", !canChooseTarget);
+  cancel.classList.toggle("hidden", !canChooseTarget);
   battleEnemies.forEach(enemy => {
     const button = document.createElement("button"); button.type = "button";
     button.className = "battle-target" + (enemy === activeEnemy ? " selected" : "") + (enemy.stunTurns > 0 ? " stunned" : "");
@@ -237,8 +282,12 @@ function startBattle(enemy) {
   }
   const counts = { cube: 0, soul: 0 };
   battleEnemies.forEach(participant => {
-    const type = participant.visual === "flying" ? "soul" : "cube";
-    counts[type] += 1; participant.battleLabel = (type === "soul" ? "Soul " : "Cube ") + counts[type];
+    if (battleEnemies.length > 1) {
+      const type = participant.visual === "flying" ? "soul" : "cube";
+      counts[type] += 1; participant.battleLabel = (type === "soul" ? "Soul " : "Cube ") + counts[type];
+    } else {
+      delete participant.battleLabel;
+    }
     participant.control = participant.controlMax; participant.poisonStacks = []; participant.stunTurns = 0;
   });
   activeEnemy = enemy; battleBusy = false; battleDefending = false; magicMenuOpen = false;
@@ -254,14 +303,16 @@ function startBattle(enemy) {
 }
 
 function updateBattleStats() {
+  document.querySelector("#enemy-control-heading").textContent = battleEnemies.length > 1 ? "Selected Target" : "Enemy Control";
   document.querySelector("#player-health-meter").max = playerState.maxHealth;
   document.querySelector("#player-health-meter").value = playerState.health;
   document.querySelector("#player-health").textContent = playerState.health + " / " + playerState.maxHealth;
   document.querySelector("#enemy-control-meter").max = activeEnemy?.controlMax || 12;
   document.querySelector("#enemy-control-meter").value = activeEnemy?.control || 0;
   document.querySelector("#enemy-control").textContent = activeEnemy
-    ? (activeEnemy.battleLabel ? activeEnemy.battleLabel + ": " : "") + activeEnemy.control + " / " + activeEnemy.controlMax + " | Lv " + activeEnemy.level + " | Atk " + activeEnemy.attack + " | Def " + activeEnemy.defense
+    ? (battleEnemies.length > 1 && activeEnemy.battleLabel ? activeEnemy.battleLabel + ": " : "") + activeEnemy.control + " / " + activeEnemy.controlMax + " | Lv " + activeEnemy.level + " | Atk " + activeEnemy.attack + " | Def " + activeEnemy.defense
     : "0";
+  updateMultiBattleDisplay();
   updateBattleTargets();
 }
 
@@ -515,7 +566,7 @@ function resolvePlayerAttack(bonus = 0) {
       if (target === first) return;
       if (Math.random() < 0.20) { target.stunTurns = stunTurns; stunnedEnemies.push(target); }
     });
-  } else if (stunTurns > 0 && bonus === 0.25) {
+  } else if (stunTurns > 0) {
     enemy.stunTurns = stunTurns; stunnedEnemies.push(enemy);
   }
   const timingText = bonus === 0.25 ? "Perfect! +25%. " : bonus === 0.2 ? "Center hit! +20%. " : "";
@@ -1073,9 +1124,9 @@ initializeAreaRockDecorations();
 initializeAreaEnemies();
 initializeBoss();
 chooseSpecialVillageResident();
+initializeSaveSystem();
 applyTitleCover();
 updateHud();
 updateBattleActions();
 renderStory();
 drawWorld();
-initializeSaveSystem();
