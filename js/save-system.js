@@ -156,6 +156,7 @@ function captureSave() {
   const completed = !!areas.palaceUpper.enemies.find(enemy => enemy.id === 'kyle-boss')?.restored;
   return {
     version: saveVersion, defenseBonusRevision: 1, createdAt: saveSession.createdAt, updatedAt: Date.now(),
+    tier4AttackBonusesUpdated: true,
     introComplete: saveSession.introComplete, completed, stickers: [...saveSession.stickers], storyIndex,
     talkedNpcIds: [...saveSession.talkedNpcIds],
     stickerRosterSignatures: Object.fromEntries(saveSession.stickerRosterSignatures),
@@ -264,10 +265,13 @@ function renderSaveSlots() {
     });
     card.append(open);
     if (slot.status !== 'empty') {
-      const trash = document.createElement('button'); trash.className = 'save-delete'; trash.dataset.deleteSlot = index;
+      const trash = document.createElement('button'); trash.type = 'button'; trash.className = 'save-delete'; trash.dataset.deleteSlot = index;
       trash.setAttribute('aria-label', `Delete Save ${index + 1}`);
       trash.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg>';
-      trash.addEventListener('click', () => requestSaveConfirmation('delete', index)); card.append(trash);
+      trash.addEventListener('click', event => {
+        event.preventDefault(); event.stopPropagation();
+        requestSaveConfirmation('delete', index);
+      }); card.append(trash);
     }
     list.append(card);
   }
@@ -294,7 +298,9 @@ function selectSaveSlot(index) {
     document.querySelector('#credits-message').textContent = restoredEnemyAreas.size === 2 ? 'I think you missed a spot!' : 'Thank you for playing Split Path.';
     showScreen('credits');
   } else showScreen(saveSession.introComplete ? 'game' : 'story');
-  if (!animationFrameId) { lastTime = performance.now(); animationFrameId = requestAnimationFrame(gameLoop); }
+  if (animationFrameId) cancelAnimationFrame(animationFrameId);
+  lastTime = performance.now();
+  animationFrameId = requestAnimationFrame(gameLoop);
 }
 
 function restoreSave(data) {
@@ -303,6 +309,11 @@ function restoreSave(data) {
     // Earlier builds awarded +7 for Defend+ and +8 for Reflect. Top up each once.
     if (playerState.upgrades.defendPlus) playerState.defense += 3;
     if (playerState.upgrades.reflect) playerState.defense += 2;
+  }
+  if (!data.tier4AttackBonusesUpdated) {
+    const previouslyOwnedTier4AttackUpgrades = ['flurry', 'soulSpell3', 'soulBomb']
+      .filter(upgrade => data.playerState.upgrades?.[upgrade]).length;
+    playerState.restorePower += previouslyOwnedTier4AttackUpgrades * 5;
   }
   for (const [id, state] of Object.entries(data.world)) {
     areas[id].healed = state.healed;

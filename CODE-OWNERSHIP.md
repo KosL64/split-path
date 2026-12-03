@@ -74,6 +74,10 @@ and red glow. Their CSS remains intact and is also the missing-image fallback;
 boss artwork uses its existing separate path. Both Defend+ and Reflect grant
 10 defense. Saves written before this change receive the missing +3/+2 once,
 tracked by `defenseBonusRevision` in subsequent snapshots.
+The attack-bonus correction uses its own `tier4AttackBonusesUpdated` flag, so
+saves from either side of the merge receive only their missing adjustments.
+Single-target and multi-enemy portraits share `applyBattleEnemyPortrait` to
+retain artwork and fallback behavior in both layouts.
 
 ### Browser Saves
 

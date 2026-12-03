@@ -55,6 +55,26 @@ module.exports = async function verifyCurrentFixes(page, label) {
     check(playerState.defense === 23 && updated.defenseBonusRevision === 1, 'Save correction never repeats');
     data.playerState.upgrades.defendPlus = 0; data.playerState.upgrades.reflect = 1;
     restoreSave(data); check(playerState.defense === 22, 'Old Reflect save receives the missing two defense');
+    data.playerState.upgrades.flurry = 1; data.playerState.upgrades.soulSpell3 = 1;
+    data.playerState.restorePower = 30; delete data.tier4AttackBonusesUpdated;
+    restoreSave(data);
+    check(playerState.defense === 22 && playerState.restorePower === 40, 'Both legacy save corrections work together');
+    const combined = captureSave(); restoreSave(combined);
+    check(playerState.defense === 22 && playerState.restorePower === 40, 'Both save corrections apply only once');
+    combined.playerState.upgrades.reflect = 0; combined.playerState.upgrades.defendPlus = 1;
+    combined.playerState.defense = 20; delete combined.defenseBonusRevision;
+    restoreSave(combined);
+    check(playerState.defense === 23 && playerState.restorePower === 40, 'Incoming attack-updated saves still receive defense correction');
+    combined.defenseBonusRevision = 1; delete combined.tier4AttackBonusesUpdated;
+    restoreSave(combined);
+    check(playerState.defense === 20 && playerState.restorePower === 50, 'Local defense-updated saves still receive attack correction');
+    for (const [type, parent] of [['soulSpell3', 'soulSpell2'], ['soulBomb', 'soulSpell2'], ['flurry', null]]) {
+      resetGame(); playerState.divinePoints = 100;
+      if (parent) playerState.upgrades[parent] = 1;
+      else ['lightSpell2', 'doubleAttack', 'critRate'].forEach(id => { playerState.upgrades[id] = 1; });
+      const power = playerState.restorePower; buyUpgrade(type);
+      check(playerState.restorePower === power + 10, type + ' retains the incoming ten attack bonus');
+    }
     resetGame(); showScreen('game'); enterArea('castleGrounds'); contactLockedUntil = 0;
     const cube = () => ({ id: 'probe', visual: 'ground', originArea: 'castleGrounds', x: 69 * config.tileSize,
       y: 16 * config.tileSize, width: 34, height: 38, restored: false, moveX: 0, moveY: 0,
@@ -82,8 +102,17 @@ module.exports = async function verifyCurrentFixes(page, label) {
     battleEnemies.push(soul); chooseBattleTarget(soul);
   });
   assert.match(await page.locator('#battle-enemy').getAttribute('style'), /flying\.png/);
+  assert.equal(await page.locator('.multi-enemy-face.sprite-enemy').count(), 2);
+  assert.match(await page.locator('.multi-enemy-face').nth(0).getAttribute('style'), /ground\.png/);
+  assert.match(await page.locator('.multi-enemy-face').nth(1).getAttribute('style'), /flying\.png/);
+  assert.equal(await page.locator('.multi-enemy-face.targeted').count(), 1);
+  assert.equal(await page.locator('#battle-targets').isVisible(), false, 'Target picker stays hidden until an attack needs a target');
   assert.equal(await page.locator('#battle-enemy').evaluate(element => getComputedStyle(element, '::before').display), 'none');
   await page.locator('#battle-screen .battle-panel').screenshot({ path: path.join(os.tmpdir(), `split-path-soul-battle-${label}.png`) });
+  await page.locator('#attack-action').click();
+  assert.equal(await page.locator('#battle-targets').isVisible(), true, 'Multi-enemy attack opens target selection');
+  await page.locator('#battle-target-cancel').click();
+  assert.equal(await page.locator('#battle-targets').isVisible(), false, 'Cancel restores the formation without starting an attack');
   await page.evaluate(() => { config.battleEnemySprites = false; updateBattleEnemyDisplay(); });
   assert.equal(await page.locator('#battle-enemy').evaluate(element => getComputedStyle(element).backgroundImage), 'none');
   assert.notEqual(await page.locator('#battle-enemy').evaluate(element => getComputedStyle(element, '::before').display), 'none');
@@ -100,5 +129,5 @@ module.exports = async function verifyCurrentFixes(page, label) {
   await page.evaluate(() => updateBattleEnemyDisplay());
   assert.equal(await page.locator('#battle-enemy').evaluate(element => element.classList.contains('boss-cube')), true);
   assert.deepEqual(errors, []);
-  console.log(`${label}: ${results.join('; ')}; ground/soul target portraits, original/missing-image fallback and Kyle art pass.`);
+  console.log(`${label}: ${results.join('; ')}; merged attack/defense save corrections, multi-enemy portraits/target picker, original/missing-image fallback and Kyle art pass.`);
 };
