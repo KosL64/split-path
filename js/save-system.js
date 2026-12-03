@@ -73,7 +73,7 @@ function storageFailure() {
 }
 
 function validSave(data) {
-  if (!data || data.version !== saveVersion || !data.playerState || !data.world || !data.player
+  if (!data || data.version !== saveVersion || ![undefined, 1].includes(data.defenseBonusRevision) || !data.playerState || !data.world || !data.player
     || !areas[data.areaId] || typeof data.introComplete !== 'boolean' || typeof data.completed !== 'boolean'
     || !Number.isFinite(data.createdAt) || !Number.isFinite(data.updatedAt)
     || Object.keys(data.world).some(id => !areas[id])
@@ -155,7 +155,7 @@ function captureSave() {
   }
   const completed = !!areas.palaceUpper.enemies.find(enemy => enemy.id === 'kyle-boss')?.restored;
   return {
-    version: saveVersion, createdAt: saveSession.createdAt, updatedAt: Date.now(),
+    version: saveVersion, defenseBonusRevision: 1, createdAt: saveSession.createdAt, updatedAt: Date.now(),
     introComplete: saveSession.introComplete, completed, stickers: [...saveSession.stickers], storyIndex,
     talkedNpcIds: [...saveSession.talkedNpcIds],
     stickerRosterSignatures: Object.fromEntries(saveSession.stickerRosterSignatures),
@@ -299,6 +299,11 @@ function selectSaveSlot(index) {
 
 function restoreSave(data) {
   Object.assign(playerState, data.playerState, { upgrades: { ...playerState.upgrades, ...data.playerState.upgrades } });
+  if (!data.defenseBonusRevision) {
+    // Earlier builds awarded +7 for Defend+ and +8 for Reflect. Top up each once.
+    if (playerState.upgrades.defendPlus) playerState.defense += 3;
+    if (playerState.upgrades.reflect) playerState.defense += 2;
+  }
   for (const [id, state] of Object.entries(data.world)) {
     areas[id].healed = state.healed;
     const savedIds = new Set(state.enemies.map(enemy => enemy.id));

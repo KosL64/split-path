@@ -593,7 +593,7 @@ function movePlayer() {
 }
 
 function isSprinting() {
-  return autoSprint || keyIsDown("sprint");
+  return gameOptions.autoRun ? autoSprint : keyIsDown("sprint");
 }
 
 function attemptMove(deltaX, deltaY) {
@@ -793,13 +793,14 @@ function moveEnemy(enemy) {
     return;
   }
 
-  if (!enemy.restored && enemy.visual === "flying" && now >= contactLockedUntil) {
+  if (!enemy.restored && ["ground", "flying"].includes(enemy.visual) && now >= contactLockedUntil) {
     const size = config.tileSize;
     const playerCol = Math.floor((player.x + player.width / 2) / size);
     const playerRow = Math.floor((player.y + player.height / 2) / size);
     const enemyCol = Math.floor((enemy.x + enemy.width / 2) / size);
     const enemyRow = Math.floor((enemy.y + enemy.height / 2) / size);
-    if (Math.abs(playerCol - enemyCol) <= 1 && Math.abs(playerRow - enemyRow) <= 1) enemy.chasing = true;
+    const radius = enemy.visual === "ground" ? 2 : 1;
+    if (Math.abs(playerCol - enemyCol) <= radius && Math.abs(playerRow - enemyRow) <= radius) enemy.chasing = true;
     if (enemy.chasing) {
       chaseTarget(enemy, player, now);
       return;

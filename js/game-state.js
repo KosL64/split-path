@@ -20,6 +20,7 @@ const config = {
   mapMoveSpeed: 3,
   areaMoveSpeed: 3.4,
   sprintMultiplier: 1.55,
+  battleEnemySprites: true, // Set false to restore the original dark cube battle portraits.
   criticalChance: 0.25,
   restoreReward: 5,
   upgradeCost: 5,
@@ -89,6 +90,8 @@ const player = {
 };
 
 const keys = new Set();
+let bindingCaptureAction = null;
+let autoSprint = false;
 let currentScreen = "title";
 let storyIndex = 0;
 let lastTime = 0;

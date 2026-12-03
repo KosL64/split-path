@@ -26,8 +26,8 @@ const upgradeDefinitions = {
   venom: { cost: 15, requires: "wither", path: "health", tier: 4, healthBonus: 10, choiceGroup: "poisonTier4", choiceLimit: 1 },
   strengthen2: { cost: 15, requires: "strengthen", path: "health", tier: 4, healthBonus: 10 },
   healOverTime2: { cost: 15, requires: "healOverTime", path: "health", tier: 4, healthBonus: 10 },
-  defendPlus: { cost: 15, requires: "greaterDefense", path: "defense", tier: 4, defenseBonus: 7 },
-  reflect: { cost: 15, requires: "thorns", path: "defense", tier: 5, defenseBonus: 8 }
+  defendPlus: { cost: 15, requires: "greaterDefense", path: "defense", tier: 4, defenseBonus: 10 },
+  reflect: { cost: 15, requires: "thorns", path: "defense", tier: 5, defenseBonus: 10 }
 };
 
 const storySlides = [
@@ -175,10 +175,17 @@ function livingBattleEnemies() { return battleEnemies.filter(enemy => !enemy.res
 
 function updateBattleEnemyDisplay() {
   const face = document.querySelector("#battle-enemy");
-  face.classList.remove("restored", "boss-cube"); face.style.backgroundImage = "";
+  face.classList.remove("restored", "boss-cube", "sprite-enemy", "flying-enemy"); face.style.backgroundImage = "";
   const bossSprite = activeEnemy?.regionBoss ? regionalBossSprites[activeEnemy.regionBoss] : kyleSprite;
   if (activeEnemy?.kind === "boss" && bossSprite.complete && bossSprite.naturalWidth > 0) {
     face.classList.add("boss-cube"); face.style.backgroundImage = 'url("' + bossSprite.src + '")';
+  } else if (activeEnemy && activeEnemy.kind !== "boss" && config.battleEnemySprites) {
+    const sprite = readySylvanSprite(activeEnemy.visual);
+    if (sprite) {
+      face.classList.add("sprite-enemy");
+      face.classList.toggle("flying-enemy", activeEnemy.visual === "flying");
+      face.style.backgroundImage = 'url("' + sprite.src + '")';
+    }
   }
 }
 
@@ -1078,4 +1085,9 @@ updateHud();
 updateBattleActions();
 renderStory();
 drawWorld();
+for (const visual of ["ground", "flying"]) {
+  sylvanSprites[visual].addEventListener("load", () => {
+    if (currentScreen === "battle") updateBattleEnemyDisplay();
+  });
+}
 initializeSaveSystem();

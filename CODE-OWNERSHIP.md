@@ -62,6 +62,19 @@ reset, spells and timing bonuses when merging.
 
 ## Verification
 
+The December movement/combat corrections can be checked with
+`node tests/map-regression.cjs --current-fixes-only`. This exercises fresh-game
+keyboard input, held and toggled sprint, remapping, both +10 defense purchases,
+one-time legacy save corrections, cube chase boundaries, target portraits and
+missing-image fallback on desktop and mobile local-file play.
+
+`config.battleEnemySprites` in `js/game-state.js` enables the ordinary enemy
+battle portraits. Set it to `false` to restore the original dark cubes, red eyes
+and red glow. Their CSS remains intact and is also the missing-image fallback;
+boss artwork uses its existing separate path. Both Defend+ and Reflect grant
+10 defense. Saves written before this change receive the missing +3/+2 once,
+tracked by `defenseBonusRevision` in subsequent snapshots.
+
 ### Browser Saves
 
 Play opens four independent save slots. Empty slots show the introduction;

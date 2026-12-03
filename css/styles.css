@@ -626,6 +626,20 @@ meter {
   display: none;
 }
 
+/* Original .enemy-cube styling above remains the missing-image/revert fallback. */
+.enemy-cube.sprite-enemy {
+  height: 140px; max-width: 100%; border: 0; border-radius: 0;
+  background-color: transparent; background-position: center; background-size: contain;
+  background-repeat: no-repeat; box-shadow: none;
+}
+.enemy-cube.sprite-enemy::before, .enemy-cube.sprite-enemy::after { display: none; }
+.enemy-cube.sprite-enemy.flying-enemy { background-position: center top; background-size: auto 80%; }
+.enemy-cube.sprite-enemy.flying-enemy::after {
+  display: block; top: auto; bottom: 0; left: 20%; right: auto;
+  width: 60%; height: 8px; border-radius: 50%; background: rgba(0,0,0,.4);
+}
+@media (max-width: 600px) { .enemy-cube.sprite-enemy { height: 100px; } }
+
 .tree-node strong {
   display: grid;
   place-items: center;
