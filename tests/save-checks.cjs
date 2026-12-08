@@ -87,10 +87,9 @@ module.exports = async function verifySaveSystem(page, label) {
     activeEnemy.control = 0; finishRestoration();
   });
   await page.reload(); await page.locator('#play-button').click(); await page.locator('[data-slot="0"]').click();
-  assert.equal(await page.evaluate(() => currentScreen), 'credits');
-  await page.locator('#credits-return').click();
+  assert.equal(await page.evaluate(() => currentScreen), 'game');
   assert.equal(await page.evaluate(() => readSaveSlot(0).data.completed), true);
-  await page.locator('#play-button').click();
+  await page.locator('#save-menu-button').click();
   const beforeDelete = await page.evaluate(() => localStorage.getItem(saveKey(0)));
   await page.locator('[data-delete-slot="0"]').click(); await page.locator('#save-confirm-no').click();
   assert.equal(await page.evaluate(() => localStorage.getItem(saveKey(0))), beforeDelete);
@@ -109,8 +108,11 @@ module.exports = async function verifySaveSystem(page, label) {
   await page.locator('#story-skip').click(); await page.locator('#save-menu-button').click();
   await page.evaluate(() => { localStorage.setItem(saveKey(2), '{broken'); localStorage.setItem(saveKey(3), JSON.stringify({ version: 999 })); });
   await page.reload(); await page.locator('#play-button').click();
-  assert.equal(await page.locator('[data-slot="2"]').isDisabled(), true);
-  assert.equal(await page.locator('[data-slot="3"]').isDisabled(), true);
+  assert.deepEqual(await page.evaluate(() => [readSaveSlot(2).status, readSaveSlot(3).status]), ['damaged', 'damaged']);
+  await page.locator('[data-slot="2"]').click();
+  assert.equal(await page.evaluate(() => currentScreen), 'saves');
+  assert.match(await page.locator('#save-status').textContent(), /did not pass/);
+  assert.equal(await page.evaluate(() => localStorage.getItem(saveKey(2))), '{broken');
   assert.equal(await page.locator('[data-slot="1"]').isDisabled(), false);
   await page.locator('[data-delete-slot="2"]').click(); await page.locator('#save-confirm-yes').click();
   assert.equal(await page.locator('[data-slot="2"]').isDisabled(), false);

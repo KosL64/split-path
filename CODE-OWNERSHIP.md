@@ -15,13 +15,14 @@ opened directly, with no build step or module server.
 | `js/game.js` | Combat, spells, timing bonuses, upgrades, story, UI bindings and game loop |
 | `js/battle-skillchecks.js` | Circular healing and Life Steal checks, timing and sequence cleanup |
 | `js/save-system.js` | Four save slots, validation, browser storage, checkpoints, stickers and save UI |
+| `js/kyle-rematch.js` | Postgame Kyle, phase/move rules, eight variants, temporary effects and cleanup |
 | `js/game-state.js` | Shared player state, configuration, combat state and geometry/canvas helpers |
 | `css/styles.css` | HTML UI styling, including battle and upgrade screens |
 
 ## Loading And Shared State
 
 `index.html` loads `game-state`, `map-data`, `map-assets`, `map-mechanics`,
-`map-rendering`, `map-landmarks`, `map-overworld`, `battle-skillchecks`, `save-system`, then `game`. Keep that order. Only `game.js` starts world
+`map-rendering`, `map-landmarks`, `map-overworld`, `battle-skillchecks`, `save-system`, `kyle-rematch`, then `game`. Keep that order. Only `game.js` starts world
 initialization after all scripts have loaded. The map files define data, load
 images, and declare functions; they do not start the game loop or bind keys.
 

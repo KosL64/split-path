@@ -101,6 +101,10 @@ let battleBusy = false;
 let battleTimer = null;
 let attackTimingTimer = null;
 let pendingAttack = null;
+let battleEnemies = [];
+let pendingBattleAction = null;
+let targetPickerOpen = false;
+let enemyPhaseInProgress = false;
 // Temporary classroom test shortcut; remove with the dagger/H activation flow.
 const daggerTestMode = { inspections: 0, enabled: false, starfallUnlocked: false };
 let restorationTimer = null;

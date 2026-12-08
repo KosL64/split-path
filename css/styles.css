@@ -633,6 +633,10 @@ meter {
   background-color: #605968; background-position: center; background-size: contain;
   background-origin: content-box; background-repeat: no-repeat; box-shadow: none;
 }
+
+#rematch-status { padding: 12px; border: 1px solid var(--violet); border-radius: 8px; color: var(--ink); background: #302a3b; line-height: 1.5; }
+#rematch-status.hidden, #rematch-retreat.hidden { display: none; }
+#rematch-retreat { margin-bottom: 12px; }
 .enemy-cube.sprite-enemy::before, .enemy-cube.sprite-enemy::after { display: none; }
 .enemy-cube.sprite-enemy.flying-enemy { height: 176px; background-position: center top; background-size: auto 100%; }
 .enemy-cube.sprite-enemy.flying-enemy::after {

@@ -13,7 +13,7 @@ let cachedNpcRoster = null;
 const savedEnemyFields = (`id name kind visual originArea level attack defense maxHealth controlMax control
   x y width height spawnX spawnY restored relocated permanentResident facing talked stationary earlyKyle regionBoss
   villageSlot homeAreaId villageX villageY plainsFirstCubeDialogueSaid plainsFollowupDialogueSaid
-  villageBadDaySaid villageLeftAfterBadDay villageApologyReady villageApologySaid`).split(/\s+/);
+  villageBadDaySaid villageLeftAfterBadDay villageApologyReady villageApologySaid rematchKyle`).split(/\s+/);
 
 function createSaveSession({ createdAt = Date.now(), stickers = [], introComplete = false, talkedNpcIds = [], stickerRosterSignatures = {} } = {}) {
   return {
@@ -28,7 +28,7 @@ function createSaveSession({ createdAt = Date.now(), stickers = [], introComplet
 function talkableNpcRosterIds() {
   if (cachedNpcRoster) return [...cachedNpcRoster];
   const ids = new Set(Object.values(areas).flatMap(area => area.enemies)
-    .filter(enemy => !enemy.regionBoss && !enemy.earlyKyle)
+    .filter(enemy => !enemy.regionBoss && !enemy.earlyKyle && !enemy.rematchKyle)
     .map(enemy => enemy.id));
   // Released villagers are created after guardians are beaten; include all of them up front.
   for (const [region, definition] of Object.entries(regionalBossDefinitions)) {
@@ -117,7 +117,8 @@ function validSave(data) {
       ids.add(enemy.id);
     }
     // Accept old saves missing newly-added NPCs; unknown ordinary IDs still indicate a damaged save.
-    if (state.enemies.some(enemy => !enemy.regionBoss && !enemy.permanentResident && !enemy.earlyKyle && !knownNpcIds.has(enemy.id))) return false;
+    if (state.enemies.some(enemy => !enemy.regionBoss && !enemy.permanentResident && !enemy.earlyKyle && !enemy.rematchKyle && !knownNpcIds.has(enemy.id))) return false;
+    if (state.enemies.some(enemy => enemy.rematchKyle && (enemy.id !== 'kyle-rematch' || areaId !== 'pristineCastle'))) return false;
   }
   for (const region of Object.keys(regionalBossDefinitions)) {
     const state = data.regions[region];
@@ -172,6 +173,7 @@ function captureSave() {
 }
 
 function saveProgress(restorationComplete = false) {
+  if (kyleRematch) return; // Temporary rematch effects never replace the checkpoint.
   if (activeSaveSlot === null || loadingSave || !saveSession) return;
   if (!['game', 'upgrades', 'story', 'credits'].includes(currentScreen)
     && !(restorationComplete && currentScreen === 'battle' && (activeEnemy?.restored || battleEnemies.some(enemy => enemy.restored)))) return;
@@ -204,6 +206,7 @@ function checkNpcCompletionSticker() {
 }
 
 function openSaveMenu() {
+  if (kyleRematch) endKyleRematch('retreat');
   saveProgress();
   activeSaveSlot = null;
   clearInteractionState();
@@ -228,6 +231,7 @@ function renderSaveSlots() {
       const date = document.createElement('span'); date.textContent = `Saved ${new Date(data.updatedAt).toLocaleString()}`;
       open.append(heading, summary, date);
       const stickerNames = { patience: 'Waiting Game', 'night-plains': 'Pink at Night', 'rare-kyle': 'Too early Kyle!', 'full-restoration': 'Full Restoration', 'kyle-defeated': 'Recrowned', 'introverts-fear': 'Introverts Fear', 'i-didnt-hear-no-bell': "I Didn't Hear No Bell", 'sky-high': 'Sky High' };
+      stickerNames.rematch = 'Rematch';
       const stickerSprites = {
         patience: 'img/assets/stickers/waiting-game.png',
         'night-plains': 'img/assets/stickers/pink-at-night.png',
@@ -296,7 +300,7 @@ function selectSaveSlot(index) {
   renderStory(); updateBattleActions(); updateUpgradeButtons(); updateCamera(); drawWorld();
   if (slot.data?.completed) {
     document.querySelector('#credits-message').textContent = restoredEnemyAreas.size === 2 ? 'I think you missed a spot!' : 'Thank you for playing Split Path.';
-    showScreen('credits');
+    showScreen('game');
   } else showScreen(saveSession.introComplete ? 'game' : 'story');
   if (animationFrameId) cancelAnimationFrame(animationFrameId);
   lastTime = performance.now();
@@ -338,6 +342,7 @@ function restoreSave(data) {
   saveSession = createSaveSession({ createdAt: data.createdAt, stickers: data.stickers, introComplete: data.introComplete,
     talkedNpcIds: saveTalkedNpcIds(data), stickerRosterSignatures: data.stickerRosterSignatures });
   currentAreaId = data.areaId; Object.assign(player, data.player);
+  ensureRematchKyle();
   clearInteractionState(); keys.clear();
   contactLockedUntil = performance.now() + 2500;
   updateVillageLocks(); updatePlainsRestoration();

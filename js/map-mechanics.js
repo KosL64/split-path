@@ -52,6 +52,7 @@ const castleState = {
 // Combat reports restoration here; map progression owns the resulting world changes.
 function restoreMapEnemy(enemy, areaId) {
   enemy.restored = true;
+  if (enemy.id === "kyle-boss") ensureRematchKyle();
   if (enemy.kind !== "boss" && ["sylvan", "azureApex", "controlledPlains"].includes(areaId)) restoredEnemyAreas.add(areaId);
   if (areaId === "controlledPlains" && enemy.visual !== "flying" && enemy.kind !== "boss" && !firstControlledPlainsCubeId) {
     firstControlledPlainsCubeId = enemy.id;
@@ -85,7 +86,7 @@ function resetMapState() {
     standY: 0
   });
   Object.values(areas).forEach((area) => {
-    area.enemies = area.enemies.filter((enemy) => !enemy.permanentResident && !enemy.regionBoss && !enemy.earlyKyle);
+    area.enemies = area.enemies.filter((enemy) => !enemy.permanentResident && !enemy.regionBoss && !enemy.earlyKyle && !enemy.rematchKyle);
     area.healed = !!area.signs || !!area.houseInterior || !!area.world?.parent || area === areas.castleGrounds;
     area.enemies.forEach((enemy) => {
       enemy.restored = false;
@@ -1452,6 +1453,12 @@ function hasRestoredVeteran() {
 }
 
 function beginBossDialogue() {
+  if (activeEnemy?.rematchKyle) {
+    bossDialogue = ["Ready for a rematch? This is an extreme challenge: 10,000 health, 1,000 attack and 50 defense.",
+      "I will mirror your Divine Path. You can leave the rematch without losing your saved progress. Ready? Press Z to begin."];
+    bossDialogueIndex = 0; promptMode = "boss-dialogue"; setPrompt(bossDialogue[0] + " Press Z");
+    return;
+  }
   if (activeEnemy?.id) {
     activeEnemy.talked = true;
     recordNpcConversation(activeEnemy.id);
