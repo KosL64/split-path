@@ -918,7 +918,7 @@ function chaseTarget(enemy, targetEntity, now) {
   const dx = target.x - enemy.x;
   const dy = target.y - enemy.y;
   const distance = Math.hypot(dx, dy);
-  const speed = enemyMoveSpeed(enemy);
+  const speed = enemyMoveSpeed(enemy) * (!enemy.restored && !enemy.regionBoss && enemy.visual === "flying" ? config.soulChaseMultiplier : 1);
   const next = { ...enemy };
   if (distance <= speed) {
     next.x = target.x;

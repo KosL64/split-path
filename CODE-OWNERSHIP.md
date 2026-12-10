@@ -63,6 +63,11 @@ reset, spells and timing bonuses when merging.
 
 ## Verification
 
+Multi-battle joining uses a two-tile radius around the encountered enemy's
+center (`config.multiBattleRadiusTiles`). Controlled souls move 25% faster only
+inside `chaseTarget` (`config.soulChaseMultiplier`), for player or cube pursuit.
+Roaming, restored residents, guardians and boss encounter rules are unchanged.
+
 Run `node tests/map-regression.cjs --flurry-only` for real Flurry purchases
 through Crit Rate, Double Attack or Light Spell 2, exact damage/hit counts,
 critical and double attacks, spell exclusions and desktop/mobile portraits.
