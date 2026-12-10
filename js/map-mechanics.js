@@ -94,6 +94,7 @@ function resetMapState() {
       enemy.movingUntil = 0;
       enemy.waitUntil = 0;
       enemy.chasing = false;
+      delete enemy.chasedCubeId;
       enemy.route = [];
       enemy.routeUntil = 0;
       enemy.talked = false;
@@ -701,6 +702,7 @@ function retreatGuardian(enemy) {
 
 function moveEnemy(enemy) {
   const now = performance.now();
+  delete enemy.chasedCubeId;
   if (pauseResidentConversation(enemy, enemy, now)) return;
   if (enemy.restored && enemy.id === "sylvan-cube-9") {
     const friend = areas[currentAreaId].enemies.find((candidate) => candidate.id === "sylvan-cube-6" && candidate.restored && !candidate.relocated);
@@ -717,6 +719,7 @@ function moveEnemy(enemy) {
   }
 
   if (restoredTarget) {
+    enemy.chasedCubeId = restoredTarget.id;
     chaseTarget(enemy, restoredTarget, now);
     return;
   }
@@ -1412,6 +1415,12 @@ function updatePlainsRestoration() {
   regionDirectory.nodes.find((node) => node.areaId === "controlledPlains").name = plains.name;
 }
 
+function isCubeBeingChased(cube) {
+  if (!cube?.restored || cube.visual !== "ground" || cube.relocated) return false;
+  return visibleAreaEnemies().some(enemy => !enemy.restored && enemy.kind !== "boss" && !enemy.stationary
+    && enemy.chasedCubeId === cube.id && nearestRestoredCube(enemy, config.tileSize * 4) === cube);
+}
+
 function talkToNpc() {
   if (currentScreen === "game" && promptMode === "talk") {
     if (activeEnemy?.earlyKyle) {
@@ -1428,6 +1437,11 @@ function talkToNpc() {
       showTemporaryPrompt(text, 4500);
       pauseResidentConversation(activeEnemy, positioned, performance.now());
     };
+    if (isCubeBeingChased(activeEnemy)) {
+      const replies = ["MOVE! I don't have time for this!", "Don't just stand there. HELP!", "Less chatting, more rescuing!"];
+      say(replies[Math.floor(Math.random() * replies.length)]);
+      return;
+    }
     const friendLine = sylvanFriendDialogue(activeEnemy);
     if (friendLine) {
       say(friendLine);

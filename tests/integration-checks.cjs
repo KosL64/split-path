@@ -9,6 +9,34 @@ module.exports = async function verifyBranchIntegration(page, label) {
     const passed = [];
     const check = (value, message) => { if (!value) throw new Error(message); passed.push(message); };
     resetGame(); showScreen('game');
+    enterArea('sylvan');
+    const pursued = ordinaryEnemies(areas.sylvan).find(enemy => enemy.visual === 'ground');
+    const pursuer = ordinaryEnemies(areas.sylvan).find(enemy => enemy.visual === 'flying');
+    areas.sylvan.enemies.forEach((enemy, index) => { enemy.x = 5000 + index * 100; enemy.y = 5000; });
+    Object.assign(pursued, { restored: true, relocated: false, x: 400, y: 400 });
+    Object.assign(pursuer, { restored: false, relocated: false, x: 450, y: 400 });
+    moveEnemy(pursuer);
+    check(isCubeBeingChased(pursued), 'A controlled enemy selects the restored cube as its chase target');
+    const random = Math.random;
+    const replies = [];
+    for (const roll of [0, .4, .8]) {
+      Math.random = () => roll;
+      activeEnemy = pursued; promptMode = 'talk'; talkToNpc();
+      replies.push(document.querySelector('#interaction-prompt').textContent);
+      check(temporaryMessageActive, 'Urgent chase dialogue remains dismissible'); dismissDialogue();
+    }
+    Math.random = random;
+    check(replies[0] === "MOVE! I don't have time for this!" && replies[1] === "Don't just stand there. HELP!"
+      && new Set(replies).size === 3, 'Chased cubes have both requested replies and a surprise third line');
+    const closer = ordinaryEnemies(areas.sylvan).find(enemy => enemy !== pursued && enemy.visual === 'ground');
+    Object.assign(closer, { restored: true, relocated: false, x: 449, y: 400 });
+    check(!isCubeBeingChased(pursued), 'An enemy chasing a different cube does not trigger urgent dialogue');
+    closer.restored = false; closer.x = 5000; pursuer.restored = true;
+    check(!isCubeBeingChased(pursued), 'Restoring the pursuer ends urgent dialogue');
+    activeEnemy = pursued; promptMode = 'talk'; talkToNpc();
+    check(document.querySelector('#interaction-prompt').textContent.includes('thanks for saving me'), 'Ordinary conversation returns after the chase');
+    dismissDialogue();
+    resetGame(); showScreen('game');
     check(specialVillageResident && ['sylvan', 'azureApex'].includes(specialVillageResident.originArea)
       && !specialVillageResident.permanentResident, 'Special resident is eligible');
     const talk = (resident, areaId) => {
