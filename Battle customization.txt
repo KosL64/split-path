@@ -1,0 +1,9 @@
+this update is gonna be a customization on battles. specifically multi battles and Kyles rematch. 
+
+1. the cubes and souls in the multi battles should look the same as they do in normal battles. in the multi battles, they are squished. come to think of it, i haven't been able to get into any multi battles lately. its probably a bug but yeah. make the cubes like... appear over each other. 
+
+2. i kinda... well... uh... so, at the bottom, it has that bar where you can target Kyle. i know that that's for multi battles, but Kyles battle doesn't become a multi battle until he actually summons more enemies. once he does, then that bar should show up. also, make rematch Kyle level 1000. if all his like... stats are basically almost just... times 10, then 100 times 10 is 1000. also. a cool idea, make the phase 2, the background becomes a darker purple, or just dark purple if it isn't dark purple already, and magenta particles should be like... going up. kinda like snow but its going up, and there isn't AS MUCH snow. 
+
+4. for normal battles, can you make it the king that is battling the cubes? specifically the kings current sprite. i know that it isn't the king battling the cubes in sylvan because the king is still in its cube form, but just for now until i have the update where the cube grows, just have it be the king when he enters a battle. 
+
+4. for like... battles, im gonna show you a picture of what i want them to look like. i wanna like... fully customize the battles. ill draw a picture and show you. 
