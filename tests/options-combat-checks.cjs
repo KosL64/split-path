@@ -102,10 +102,43 @@ module.exports = async function verifyCurrentFixes(page, label) {
     chaseTarget = chase; areas.castleGrounds.enemies.pop();
     check(targets.length === 1 && targets[0].enemy === 'flying' && targets[0].target === resident.id,
       'Only flying enemies pursue restored cubes');
+    for (const properties of [{ visual: 'flying' }, { visual: 'ground' }, { visual: 'flying', restored: true }, { visual: 'flying', regionBoss: 'sylvan' }]) {
+      const enemy = { ...cube(), ...properties, routeUntil: performance.now() + 1000 };
+      enemy.route = [{ x: enemy.x + 48, y: enemy.y }];
+      const x = enemy.x;
+      chaseTarget(enemy, player, performance.now());
+      const boost = enemy.visual === 'flying' && !enemy.restored && !enemy.regionBoss ? 1.25 : 1;
+      check(Math.abs(enemy.x - x - enemyMoveSpeed(enemy) * boost) < .001, 'Only controlled flying enemies receive the chase-speed boost');
+    }
+    const roamingSoul = { ...cube(), visual: 'flying', moveX: 1, movingUntil: performance.now() + 1000 };
+    player.x = 5000; player.y = 5000;
+    const soulX = roamingSoul.x; moveEnemy(roamingSoul);
+    check(Math.abs(roamingSoul.x - soulX - 1) < .001, 'Soul roaming speed stays unchanged');
+    enterArea('sylvan'); showScreen('game'); gameOptions.doubleBattles = true;
+    const group = ordinaryEnemies(areas.sylvan);
+    group.forEach((enemy, index) => { enemy.x = 5000 + index * 200; enemy.y = 5000; });
+    const positionAt = (enemy, x, y) => { enemy.x = x - enemy.width / 2; enemy.y = y - enemy.height / 2; };
+    const center = 12 * config.tileSize;
+    positionAt(group[0], center, center);
+    positionAt(group[1], center + config.tileSize * 1.5, center);
+    positionAt(group[2], center, center + config.tileSize * 2);
+    positionAt(group[3], center + config.tileSize * 2 + 1, center);
+    positionAt(group[4], center + config.tileSize * 1.5, center + config.tileSize * 1.5);
+    positionAt(group[5], center + config.tileSize, center); group[5].restored = true;
+    startBattle(group[0]);
+    check(battleEnemies.length === 3 && battleEnemies.includes(group[1]) && battleEnemies.includes(group[2]),
+      'Enemies within the two-tile circle join, including the exact boundary');
+    check(!battleEnemies.includes(group[3]) && !battleEnemies.includes(group[4]) && !battleEnemies.includes(group[5]),
+      'Outside, diagonal-outside and restored enemies do not join');
+    gameOptions.doubleBattles = false; startBattle(group[0]);
+    check(battleEnemies.length === 1, 'Disabling multi battles still keeps encounters solo');
+    startBattle(areas.palaceUpper.enemies[0]);
+    check(battleEnemies.length === 1, 'Boss encounters stay separate');
+    resetGame(); showScreen('game');
     gameOptions.doubleBattles = false;
     enterArea('sylvan'); playerState.hasStaff = true;
     startBattle(ordinaryEnemies(areas.sylvan).find(enemy => enemy.visual === 'ground'));
-    return ['walking, held/toggled sprint and remapping', 'both +10 defense purchases and one-time save corrections', 'ground-cube roaming and flying-enemy pursuit'];
+    return ['walking, held/toggled sprint and remapping', 'both +10 defense purchases and one-time save corrections', 'ground-cube roaming, faster soul pursuit and two-tile multi-battle boundaries'];
   });
   await page.waitForFunction(() => readySylvanSprite('ground') && readySylvanSprite('flying'));
   await page.evaluate(() => updateBattleEnemyDisplay());

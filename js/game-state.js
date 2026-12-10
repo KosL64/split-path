@@ -20,6 +20,8 @@ const config = {
   mapMoveSpeed: 3,
   areaMoveSpeed: 3.4,
   sprintMultiplier: 1.55,
+  multiBattleRadiusTiles: 2,
+  soulChaseMultiplier: 1.25,
   battleEnemySprites: true, // Set false to restore the original dark cube battle portraits.
   criticalChance: 0.25,
   restoreReward: 5,

@@ -291,7 +291,7 @@ function startBattle(enemy) {
       if (candidate === enemy || candidate.kind === "boss" || candidate.restored) return;
       const dx = candidate.x + candidate.width / 2 - (enemy.x + enemy.width / 2);
       const dy = candidate.y + candidate.height / 2 - (enemy.y + enemy.height / 2);
-      if (Math.hypot(dx, dy) <= config.tileSize) battleEnemies.push(candidate);
+      if (Math.hypot(dx, dy) <= config.tileSize * config.multiBattleRadiusTiles) battleEnemies.push(candidate);
     });
   }
   const counts = { cube: 0, soul: 0 };
