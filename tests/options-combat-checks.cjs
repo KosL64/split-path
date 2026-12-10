@@ -81,16 +81,31 @@ module.exports = async function verifyCurrentFixes(page, label) {
       movingUntil: 0, waitUntil: 0, route: [], facing: 1 });
     for (const [dx, dy] of [[-2,-2], [2,-2], [-2,2], [2,2], [0,2], [2,0]]) {
       const enemy = cube(); player.x = enemy.x + dx * config.tileSize; player.y = enemy.y + dy * config.tileSize;
-      moveEnemy(enemy); check(enemy.chasing, 'Ground cubes detect two tiles in every direction');
+      moveEnemy(enemy); check(!enemy.chasing, 'Ground cubes do not pursue the player in any direction');
     }
     const outside = cube(); player.x = outside.x + 3 * config.tileSize; player.y = outside.y;
     moveEnemy(outside); check(!outside.chasing, 'Outside detection stays idle');
     const soul = { ...cube(), visual: 'flying' }; player.x = soul.x + 2 * config.tileSize; player.y = soul.y;
     moveEnemy(soul); check(!soul.chasing, 'Soul radius remains unchanged');
+    player.x = soul.x + config.tileSize; moveEnemy(soul);
+    check(soul.chasing, 'Flying souls still chase nearby players');
+    const stale = { ...cube(), chasing: true, route: [{ x: 500, y: 500 }], routeGoal: 'old' };
+    moveEnemy(stale); check(!stale.chasing && !stale.route.length && !stale.routeGoal, 'Ground cubes discard stale pursuit routes');
+    const wandering = { ...cube(), moveX: 1, movingUntil: performance.now() + 1000 };
+    const initialX = wandering.x; moveEnemy(wandering);
+    check(wandering.x > initialX, 'Ground cubes continue roaming');
+    const resident = { ...cube(), id: 'restored-probe', restored: true, x: 70 * config.tileSize };
+    areas.castleGrounds.enemies.push(resident);
+    const chase = chaseTarget, targets = [];
+    chaseTarget = (enemy, target) => targets.push({ enemy: enemy.visual, target: target.id });
+    moveEnemy(cube()); moveEnemy({ ...cube(), visual: 'flying' });
+    chaseTarget = chase; areas.castleGrounds.enemies.pop();
+    check(targets.length === 1 && targets[0].enemy === 'flying' && targets[0].target === resident.id,
+      'Only flying enemies pursue restored cubes');
     gameOptions.doubleBattles = false;
     enterArea('sylvan'); playerState.hasStaff = true;
     startBattle(ordinaryEnemies(areas.sylvan).find(enemy => enemy.visual === 'ground'));
-    return ['walking, held/toggled sprint and remapping', 'both +10 defense purchases and one-time save corrections', 'ground-cube detection in all directions'];
+    return ['walking, held/toggled sprint and remapping', 'both +10 defense purchases and one-time save corrections', 'ground-cube roaming and flying-enemy pursuit'];
   });
   await page.waitForFunction(() => readySylvanSprite('ground') && readySylvanSprite('flying'));
   await page.evaluate(() => updateBattleEnemyDisplay());
@@ -128,6 +143,25 @@ module.exports = async function verifyCurrentFixes(page, label) {
   await page.waitForFunction(() => kyleSprite.complete && kyleSprite.naturalWidth > 0);
   await page.evaluate(() => updateBattleEnemyDisplay());
   assert.equal(await page.locator('#battle-enemy').evaluate(element => element.classList.contains('boss-cube')), true);
+  await page.evaluate(() => { resetGame(); playerState.divinePoints = 100; buyUpgrade('health'); showScreen('upgrades'); });
+  for (const upgrade of ['health', 'flurry']) {
+    const node = page.locator(`[data-upgrade="${upgrade}"]`);
+    await node.hover();
+    const tooltip = await node.evaluate(element => ({
+      opacity: getComputedStyle(element).opacity,
+      tipOpacity: getComputedStyle(element, '::after').opacity,
+      background: getComputedStyle(element, '::after').backgroundColor,
+      display: getComputedStyle(element, '::after').display,
+      nodeZ: getComputedStyle(element).zIndex,
+      rowZ: getComputedStyle(element.closest('.divine-tier')).zIndex,
+      pathZ: getComputedStyle(element.closest('.divine-path')).zIndex
+    }));
+    assert.equal(tooltip.opacity, '1', 'Disabled nodes do not fade their tooltip');
+    assert.equal(tooltip.tipOpacity, '1'); assert.equal(tooltip.display, 'block');
+    assert.equal(tooltip.background, 'rgb(23, 22, 27)');
+    assert.ok(Number(tooltip.nodeZ) > 1 && Number(tooltip.rowZ) > 1 && Number(tooltip.pathZ) > 1, 'Hovered node and ancestors rise above neighbors');
+    await page.screenshot({ path: path.join(os.tmpdir(), `split-path-tooltip-${upgrade}-${label}.png`) });
+  }
   assert.deepEqual(errors, []);
   console.log(`${label}: ${results.join('; ')}; merged attack/defense save corrections, multi-enemy portraits/target picker, original/missing-image fallback and Kyle art pass.`);
 };

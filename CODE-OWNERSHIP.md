@@ -77,7 +77,7 @@ portraits are enlarged. Classic fallback and boss artwork remain separate.
 The December movement/combat corrections can be checked with
 `node tests/map-regression.cjs --current-fixes-only`. This exercises fresh-game
 keyboard input, held and toggled sprint, remapping, both +10 defense purchases,
-one-time legacy save corrections, cube chase boundaries, target portraits and
+one-time legacy save corrections, ground-cube roaming, flying-enemy pursuit, opaque layered tooltips, target portraits and
 missing-image fallback on desktop and mobile local-file play.
 
 `config.battleEnemySprites` in `js/game-state.js` enables the ordinary enemy

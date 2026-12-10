@@ -774,12 +774,16 @@ function retreatGuardian(enemy) {
 
 function moveEnemy(enemy) {
   const now = performance.now();
+  if (!enemy.restored && !enemy.regionBoss && enemy.visual === "ground" && (enemy.chasing || enemy.route?.length)) {
+    enemy.chasing = false; enemy.route = []; enemy.routeUntil = 0; enemy.movingUntil = 0;
+    delete enemy.routeGoal;
+  }
   if (pauseResidentConversation(enemy, enemy, now)) return;
   if (enemy.restored && enemy.id === "sylvan-cube-9") {
     const friend = areas[currentAreaId].enemies.find((candidate) => candidate.id === "sylvan-cube-6" && candidate.restored && !candidate.relocated);
     if (friend && followFriend(enemy, friend, enemyMoveSpeed(enemy), 58)) return;
   }
-  const restoredTarget = enemy.restored ? null : nearestRestoredCube(enemy, config.tileSize * 4);
+  const restoredTarget = !enemy.restored && enemy.visual === "flying" ? nearestRestoredCube(enemy, config.tileSize * 4) : null;
 
   if (enemy.restored && enemy.visual === "ground") {
     const threat = nearestControlledEnemy(enemy, config.tileSize * 4);
@@ -794,14 +798,13 @@ function moveEnemy(enemy) {
     return;
   }
 
-  if (!enemy.restored && ["ground", "flying"].includes(enemy.visual) && now >= contactLockedUntil) {
+  if (!enemy.restored && enemy.visual === "flying" && now >= contactLockedUntil) {
     const size = config.tileSize;
     const playerCol = Math.floor((player.x + player.width / 2) / size);
     const playerRow = Math.floor((player.y + player.height / 2) / size);
     const enemyCol = Math.floor((enemy.x + enemy.width / 2) / size);
     const enemyRow = Math.floor((enemy.y + enemy.height / 2) / size);
-    const radius = enemy.visual === "ground" ? 2 : 1;
-    if (Math.abs(playerCol - enemyCol) <= radius && Math.abs(playerRow - enemyRow) <= radius) enemy.chasing = true;
+    if (Math.abs(playerCol - enemyCol) <= 1 && Math.abs(playerRow - enemyRow) <= 1) enemy.chasing = true;
     if (enemy.chasing) {
       chaseTarget(enemy, player, now);
       return;

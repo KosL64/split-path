@@ -778,6 +778,12 @@ meter {
 .divine-connectors { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .divine-connector-line { stroke: #201f24; stroke-width: 5; stroke-linecap: round; }
 .divine-tier { position: relative; z-index: 1; display: grid; align-items: center; justify-items: center; gap: 4px; width: 100%; }
+.divine-tree .tree-node:disabled { opacity: 1; }
+.divine-tree .tree-node:disabled > * { opacity: .45; }
+.divine-tree .tree-node.purchased > * { opacity: .85; }
+.divine-path:has(.tree-node:hover), .divine-path:has(.tree-node:focus-visible),
+.divine-tier:has(.tree-node:hover), .divine-tier:has(.tree-node:focus-visible) { z-index: 2; }
+.divine-tree .tree-node:hover, .divine-tree .tree-node:focus-visible { z-index: 3; }
 .divine-tier-1 { margin-top: 4px; }
 .divine-tier .tree-node { width: min(100%, 102px); min-height: 96px; aspect-ratio: 1; padding: 7px 4px; gap: 3px; }
 .divine-tier .tree-node strong { width: 23px; height: 23px; font-size: .9rem; }
