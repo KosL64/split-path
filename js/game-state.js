@@ -2,12 +2,14 @@
 
 const screens = {
   title: document.querySelector("#title-screen"),
+  saves: document.querySelector("#save-screen"),
   story: document.querySelector("#story-screen"),
   game: document.querySelector("#game-screen"),
   battle: document.querySelector("#battle-screen"),
   lose: document.querySelector("#lose-screen"),
   credits: document.querySelector("#credits-screen"),
-  upgrades: document.querySelector("#upgrade-screen")
+  upgrades: document.querySelector("#upgrade-screen"),
+  options: document.querySelector("#options-screen")
 };
 
 const canvas = document.querySelector("#game-canvas");
@@ -18,6 +20,7 @@ const config = {
   mapMoveSpeed: 3,
   areaMoveSpeed: 3.4,
   sprintMultiplier: 1.55,
+  battleEnemySprites: true, // Set false to restore the original dark cube battle portraits.
   criticalChance: 0.25,
   restoreReward: 5,
   upgradeCost: 5,
@@ -64,7 +67,16 @@ const playerState = {
     higherHealth: 0,
     strengthen: 0,
     healOverTime: 0,
-    dodge: 0
+    dodge: 0,
+    flurry: 0,
+    soulSpell3: 0,
+    soulBomb: 0,
+    poison: 0,
+    venom: 0,
+    strengthen2: 0,
+    healOverTime2: 0,
+    defendPlus: 0,
+    reflect: 0
   }
 };
 
@@ -78,6 +90,8 @@ const player = {
 };
 
 const keys = new Set();
+let bindingCaptureAction = null;
+let autoSprint = false;
 let currentScreen = "title";
 let storyIndex = 0;
 let lastTime = 0;
@@ -87,13 +101,27 @@ let battleBusy = false;
 let battleTimer = null;
 let attackTimingTimer = null;
 let pendingAttack = null;
+let battleEnemies = [];
+let pendingBattleAction = null;
+let targetPickerOpen = false;
+let enemyPhaseInProgress = false;
 // Temporary classroom test shortcut; remove with the dagger/H activation flow.
-const daggerTestMode = { inspections: 0, enabled: false };
+const daggerTestMode = { inspections: 0, enabled: false, starfallUnlocked: false };
 let restorationTimer = null;
 const attackTimingDuration = 500;
 let soulSpellUsed = false;
+let soulSpellUsesThisBattle = 0;
 let enemyStunTurns = 0;
 let magicMenuOpen = false;
+let witherAttackCount = 0;
+let healOverTimeAttackCount = 0;
+let healOverTimeBonus = 0;
+let battleAttackBoost = 0;
+let battleDefenseBoost = 0;
+let lastPlayerAction = null;
+let defendPlusTriggered = false;
+let defendPlusBlockNext = false;
+let extraLifeActive = false;
 function rectanglesOverlap(a, b) {
   return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 }

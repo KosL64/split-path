@@ -9,13 +9,55 @@
 <body>
   <main id="app">
     <section id="title-screen" class="screen active">
-      <img class="hero-art" src="Split-Path_Cover_Art.png" width="288" height="386" alt="Split Path cover art by Luciano" />
+      <script>
+        (() => {
+          let teaQueenCover = false;
+          try {
+            teaQueenCover = JSON.parse(localStorage.getItem("splitPathOptions") || "null")?.teaQueenCover === true;
+          } catch {}
+          document.write(teaQueenCover
+            ? '<img class="hero-art" src="img/assets/kyle-tea-cover.png" width="459" height="587" alt="Tea Queen cover art" />'
+            : '<img class="hero-art" src="Split-Path_Cover_Art.png" width="288" height="386" alt="Split Path cover art by Luciano" />');
+        })();
+      </script>
       <div class="title-panel">
         <h1>Split Path</h1>
         <p>Restore the land. Reclaim the crown. Choose your path.</p>
-        <button id="play-button" class="primary-button">Play</button>
+        <div class="title-buttons"><button id="play-button" class="primary-button">Play</button><button id="options-button">Options</button></div>
       </div>
     </section>
+
+    <section id="options-screen" class="screen" aria-labelledby="options-heading">
+      <div class="options-panel">
+        <p class="eyebrow">Make it yours</p><h1 id="options-heading">Options</h1>
+        <label class="option-row"><span>Enable double battles?</span><input id="double-battles-option" type="checkbox"></label>
+        <label class="option-row"><span>Audio volume (for future music) <output id="audio-volume-value">35%</output><small>There is no game audio yet.</small></span><input id="audio-volume-option" type="range" min="0" max="100" value="35"></label>
+        <label class="option-row"><span>Auto-run (tap sprint to toggle)</span><input id="auto-run-option" type="checkbox"></label>
+        <details class="controls-disclosure">
+          <summary>Controls <small>View or change your keys</small></summary>
+          <p class="controls-hint">Choose a key, then press its new key.</p>
+          <div id="controls-list" class="controls-list"></div>
+          <button id="controls-reset" type="button" class="controls-reset">Reset to default controls</button>
+        </details>
+        <p id="options-status" role="status" aria-live="polite"></p>
+        <div class="option-actions"><button id="kyle-joke-button" type="button" aria-pressed="false">??? (OFF)</button><button id="options-back" class="primary-button">Back to title</button></div>
+      </div>
+    </section>
+
+    <section id="save-screen" class="screen" aria-labelledby="save-heading">
+      <div class="save-shell">
+        <p class="eyebrow">Choose your path</p><h1 id="save-heading">Your journeys</h1>
+        <p>Choose a save to continue, or start a new journey in an empty slot.</p>
+        <div id="save-slots"></div>
+        <p id="save-storage-note">Progress is saved in this browser on this computer.</p>
+        <button id="save-back">Back to title</button>
+      </div>
+    </section>
+    <dialog id="save-confirm" aria-labelledby="save-confirm-heading">
+      <h2 id="save-confirm-heading">Delete this save?</h2><p id="save-confirm-copy"></p>
+      <div class="save-confirm-actions"><button id="save-confirm-no" type="button" autofocus>No, keep it</button><button id="save-confirm-yes" type="button" class="danger-button">Yes, delete</button></div>
+    </dialog>
+    <p id="save-status" role="status" aria-live="polite"></p>
 
     <section id="story-screen" class="screen" aria-label="Story introduction">
       <div class="story-shell">
@@ -29,7 +71,7 @@
       </div>
     </section>
 
-    <section id="game-screen" class="screen">
+    <section id="game-screen" class="screen" tabindex="-1" aria-label="Game world">
       <div id="hud">
         <div class="hud-group">
           <span id="divine-points">DP: 0</span>
@@ -37,7 +79,8 @@
         </div>
         <div class="hud-group">
           <button id="upgrade-button">Divine Path</button>
-          <button id="reset-button">Reset</button>
+          <button id="save-menu-button">Save &amp; Quit</button>
+          <button id="reset-button">Restart Save</button>
         </div>
       </div>
 
@@ -46,7 +89,7 @@
         <div id="interaction-prompt" class="hidden"></div>
       </div>
 
-      <p class="control-strip">Move: WASD or Arrows | Sprint: Shift or X | Enter/Talk/Exit: Z or Enter | Divine Path: U</p>
+      <p id="control-strip" class="control-strip"></p>
     </section>
 
     <section id="battle-screen" class="screen">
@@ -55,6 +98,11 @@
           <div id="battle-player" class="battle-cube player-cube"></div>
           <div class="battle-beam"></div>
           <div id="battle-enemy" class="battle-cube enemy-cube"></div>
+          <div id="multi-player-stats" class="multi-player-stats hidden">
+            <meter min="0" max="20" value="20" aria-label="Player health"></meter>
+            <span>Stats</span>
+          </div>
+          <div id="multi-enemy-formation" class="multi-enemy-formation hidden"></div>
         </div>
 
         <div class="battle-stats">
@@ -63,14 +111,18 @@
             <meter id="player-health-meter" min="0" max="20" value="20"></meter>
             <span id="player-health">20 / 20</span>
           </label>
-          <label>
-            Enemy Control
+          <label id="enemy-control-stat">
+            <span id="enemy-control-heading">Enemy Control</span>
             <meter id="enemy-control-meter" min="0" max="12" value="12"></meter>
             <span id="enemy-control">12</span>
           </label>
         </div>
 
+        <div id="battle-targets" class="battle-targets hidden" aria-label="Battle targets"></div>
+        <button id="battle-target-cancel" class="hidden" type="button">Cancel target choice</button>
         <p id="battle-message">A controlled cube blocks the path.</p>
+        <p id="rematch-status" class="hidden" role="status"></p>
+        <button id="rematch-retreat" class="hidden" type="button">Leave rematch</button>
 
         <div id="attack-timing">
           <button id="attack-boost" disabled aria-label="Strike: center bonus 20 percent, perfect bonus 25 percent" aria-keyshortcuts="Z">Strike <kbd>Z</kbd></button>
@@ -88,6 +140,7 @@
           <button id="attack-action" class="primary-button">Attack</button>
           <button id="light-spell-action" class="hidden">Light Spell</button>
           <button id="soul-spell-action" class="hidden">Soul Spell</button>
+          <button id="starfall-action" class="hidden">Starfall Vengence</button>
           <button id="defend-action">Defend</button>
           <button id="heal-action">Heal</button>
           <button id="heal-now-action" class="hidden">Heal</button>
@@ -114,6 +167,7 @@
           <h2>Journey Complete</h2>
         </div>
         <p id="credits-message">Thank you for playing.</p>
+        <button id="credits-continue" class="primary-button">Continue exploring</button>
         <button id="credits-return" class="primary-button">Return to title</button>
       </div>
     </section>
@@ -136,6 +190,17 @@
             <button class="tree-node node-tier3 path-health" data-upgrade="strengthen" data-tooltip="Raises maximum health by 3 and unlocks Attack or Defense buffs."><strong>H</strong><span>Strengthen</span><small>15 DP</small></button>
             <button class="tree-node node-tier3 path-health" data-upgrade="healOverTime" data-tooltip="Raises maximum health by 3 and grants gradual healing."><strong>H</strong><span>Heal Over Time</span><small>15 DP</small></button>
             <button class="tree-node node-tier3 path-defense" data-upgrade="dodge" data-tooltip="Raises defense by 3; 7% chance to dodge attacks."><strong>D</strong><span>Dodge</span><small>15 DP</small></button>
+          </div>
+          <div class="tree-row tree-row-tier4">
+            <button class="tree-node node-tier4 path-damage" data-upgrade="flurry" data-tooltip="After Crit Rate, Double Attack, or Light Spell 2. +10 attack. A perfect Attack or Light Spell unleashes 4 spell hits (6 on a Double Attack proc), each dealing Light Spell damage minus 3, minimum 1."><strong>A</strong><span>Flurry</span><small>15 DP</small></button>
+            <button class="tree-node node-tier4 path-damage" data-upgrade="soulSpell3" data-tooltip="Soul Spell can be used twice per battle."><strong>A</strong><span>Soul Spell 3</span><small>15 DP</small></button>
+            <button class="tree-node node-tier4 path-damage" data-upgrade="soulBomb" data-tooltip="Reserved for a future area effect."><strong>A</strong><span>Soul Bomb</span><small>15 DP</small></button>
+            <button class="tree-node node-tier4 path-health" data-upgrade="poison" data-tooltip="Wither and Life Steal can inflict Poison."><strong>H</strong><span>Poison</span><small>15 DP</small></button>
+            <button class="tree-node node-tier4 path-health" data-upgrade="venom" data-tooltip="Enemy attacks may inflict Poison; it also improves Defend+ Poison effects."><strong>H</strong><span>Venom</span><small>15 DP</small></button>
+            <button class="tree-node node-tier4 path-health" data-upgrade="strengthen2" data-tooltip="Strengthen boosts become stronger and cost less health."><strong>H</strong><span>Strengthen 2</span><small>15 DP</small></button>
+            <button class="tree-node node-tier4 path-health" data-upgrade="healOverTime2" data-tooltip="Heal Over Time grows stronger with each automatic heal."><strong>H</strong><span>Heal Over Time 2</span><small>15 DP</small></button>
+            <button class="tree-node node-tier4 path-defense" data-upgrade="defendPlus" data-tooltip="+10 defense. Adds a once-per-battle Defend+ chance after an attack or heal."><strong>D</strong><span>Defend+</span><small>15 DP</small></button>
+            <button class="tree-node node-tier4 path-defense" data-upgrade="reflect" data-tooltip="+10 defense. Defend may reflect an enemy attack without taking damage."><strong>D</strong><span>Reflect</span><small>15 DP</small></button>
           </div>
           <div class="tree-row tree-row-branches">
             <button class="tree-node node-small path-damage" data-upgrade="greaterDamage" data-tooltip="Raises attack by 5.">
@@ -219,6 +284,8 @@
   <script src="js/map-landmarks.js"></script>
   <script src="js/map-overworld.js"></script>
   <script src="js/battle-skillchecks.js"></script>
+  <script src="js/save-system.js"></script>
+  <script src="js/kyle-rematch.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

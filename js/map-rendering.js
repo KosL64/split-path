@@ -6,12 +6,13 @@ function drawWorld() {
     drawOverworld();
     drawOverworldActors();
   } else {
-    drawAreaMap();
+    drawAreaMap(currentAreaId, areas[currentAreaId].cameraX, areas[currentAreaId].cameraY, false);
     drawPlayer();
   }
   drawWorldAtmosphere();
   if (exterior) drawMapLabel(landscapeLocationName(), areas[currentAreaId].world.parent ? "Village"
-    : currentAreaId === "castleGrounds" ? "Pristine Bridge | Pristine River" : "");
+    : currentAreaId === "castleGrounds" ? "Pristine Bridge | Pristine River | Pristine Castle" : "");
+  else drawAreaLabel(currentAreaId);
 }
 
 function drawAreaMap(areaId = currentAreaId, cameraX = areas[areaId].cameraX, cameraY = areas[areaId].cameraY, label = true, actors = true) {
@@ -26,8 +27,10 @@ function drawAreaMap(areaId = currentAreaId, cameraX = areas[areaId].cameraX, ca
   const startRow = Math.floor(cameraY / config.tileSize);
   const endRow = Math.ceil((cameraY + canvas.height) / config.tileSize);
 
-  const groundPattern = ["sylvan", "sylvanVillage"].includes(areaId) ? sylvanGrassPattern
-    : ["azureApex", "azureVillage", "azureMountain"].includes(areaId) ? azureGroundPattern : null;
+  const whiteMountain = isAzureMountainArea(areaId)
+    && (areaId === "azurePeak" || area.mountainFloor === 10 || isAzureWinterNight());
+  const groundPattern = whiteMountain ? null : ["sylvan", "sylvanVillage"].includes(areaId) ? sylvanGrassPattern
+    : (["azureApex", "azureVillage"].includes(areaId) || isAzureMountainArea(areaId)) ? azureGroundPattern : null;
   if (groundPattern) {
     ctx.save();
     ctx.translate(-cameraX, -cameraY);
@@ -48,6 +51,7 @@ function drawAreaMap(areaId = currentAreaId, cameraX = areas[areaId].cameraX, ca
   if (area.garageHome) drawVillageGarageHouse(area.garageHome.x * config.tileSize - cameraX, area.garageHome.y * config.tileSize - cameraY, palette);
   if (area.houseInterior) drawHouseFurnishings(cameraX, cameraY);
   drawAreaRocks(area, cameraX, cameraY, areaId);
+  (area.teleportPads || []).forEach(pad => drawTeleportPad(pad, cameraX, cameraY, areaId));
   if (areaId === "pristineCastle") {
     drawCastleThrone((area.throne.x + 1) * config.tileSize - cameraX, (area.throne.y + 1) * config.tileSize - cameraY);
     drawCastleWallDecorations(cameraX, cameraY);
@@ -57,6 +61,11 @@ function drawAreaMap(areaId = currentAreaId, cameraX = areas[areaId].cameraX, ca
     drawVillageResidents(cameraX, cameraY, areaId);
   }
   if (!label) return;
+  drawAreaLabel(areaId);
+}
+
+function drawAreaLabel(areaId) {
+  const area = areas[areaId];
   const subtitle = areaId === "pristineCastle"
     ? playerState.hasStaff
       ? castleState.exitCleared ? "The road to the kingdom is open." : "Use the staff to clear the fallen rocks."
@@ -69,8 +78,74 @@ function drawAreaMap(areaId = currentAreaId, cameraX = areas[areaId].cameraX, ca
   drawMapLabel(area.name, subtitle);
 }
 
+function drawTeleportPad(pad, cameraX, cameraY, areaId) {
+  const size = config.tileSize;
+  if (isAzureMountainArea(areaId)) {
+    const x = (pad.x + 0.5) * size - cameraX;
+    const y = pad.y * size - cameraY;
+    const rail = "#70431f";
+    const edge = "#3d2b20";
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = edge;
+    ctx.beginPath();
+    ctx.moveTo(x - 12, y + 5); ctx.lineTo(x - 12, y + size * 2 - 5);
+    ctx.moveTo(x + 12, y + 5); ctx.lineTo(x + 12, y + size * 2 - 5);
+    ctx.stroke();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = rail;
+    ctx.beginPath();
+    ctx.moveTo(x - 12, y + 5); ctx.lineTo(x - 12, y + size * 2 - 5);
+    ctx.moveTo(x + 12, y + 5); ctx.lineTo(x + 12, y + size * 2 - 5);
+    for (let rung = 0; rung < 5; rung += 1) {
+      const rungY = y + 10 + rung * (size * 2 - 20) / 4;
+      ctx.moveTo(x - 12, rungY); ctx.lineTo(x + 12, rungY);
+    }
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  const x = (pad.x + 0.5) * size - cameraX;
+  const y = (pad.y + 0.5) * size - cameraY;
+  const color = pad.direction === "up" ? "#63d8ff" : "#da82ff";
+  ctx.save();
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 16;
+  ctx.fillStyle = "rgba(14,25,52,.82)";
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.ellipse(x, y, 21, 12, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = "rgba(255,255,255,.8)";
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(x, y, 12, 6, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = "#ffffff";
+  ctx.beginPath();
+  if (pad.direction === "up") {
+    ctx.moveTo(x, y - 8); ctx.lineTo(x - 6, y + 1); ctx.lineTo(x - 2, y + 1);
+    ctx.lineTo(x - 2, y + 7); ctx.lineTo(x + 2, y + 7); ctx.lineTo(x + 2, y + 1); ctx.lineTo(x + 6, y + 1);
+  } else {
+    ctx.moveTo(x, y + 8); ctx.lineTo(x - 6, y - 1); ctx.lineTo(x - 2, y - 1);
+    ctx.lineTo(x - 2, y - 7); ctx.lineTo(x + 2, y - 7); ctx.lineTo(x + 2, y - 1); ctx.lineTo(x + 6, y - 1);
+  }
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
 function areaPalette(areaId) {
-  if (areaId === "azureMountain") areaId = "azureApex";
+  if (isAzureMountainArea(areaId)) {
+    const area = areas[areaId];
+    if (areaId === "azurePeak" || area?.mountainFloor === 10 || isAzureWinterNight()) {
+      return {
+        controlledBase: "#ffffff", healedBase: "#ffffff", floor: "#ffffff", healedFloor: "#ffffff",
+        wall: "#ffffff", tree: "#ffffff", grass: "#ffffff", water: "#ffffff",
+        houseRoof: "#ffffff", houseBody: "#ffffff", door: "#ffffff"
+      };
+    }
+    areaId = "azureApex";
+  }
   if (areaId === "castleGrounds") areaId = "sylvanVillage";
   if (areas[areaId]?.houseInterior) areaId = areas[areaId].villageTheme;
   const palettes = {
@@ -160,7 +235,7 @@ function drawTile(tile, x, y, healed, areaId) {
     }
   }
   const grassy = (["sylvan", "sylvanVillage"].includes(areaId) && sylvanGrassPattern)
-    || (["azureApex", "azureVillage", "azureMountain"].includes(areaId) && azureGroundPattern);
+    || ((["azureApex", "azureVillage"].includes(areaId) || isAzureMountainArea(areaId)) && azureGroundPattern);
   ctx.fillStyle = healed ? palette.healedFloor : palette.floor;
   if (!grassy) ctx.fillRect(x, y, size, size);
 
@@ -190,9 +265,11 @@ function drawTile(tile, x, y, healed, areaId) {
   if (tile === "p") drawPathwayTile(x, y, cameraForArea(areaId));
 
   if (tile === "R" && !enhancedRockAreas.has(areaId)) {
-    ctx.fillStyle = "#6b6576";
+    const whiteMountain = isAzureMountainArea(areaId)
+      && (areaId === "azurePeak" || areas[areaId]?.mountainFloor === 10 || isAzureWinterNight());
+    ctx.fillStyle = whiteMountain ? "#ffffff" : "#6b6576";
     ctx.fillRect(x + 4, y + 8, size - 8, size - 12);
-    ctx.strokeStyle = "#34313b";
+    ctx.strokeStyle = whiteMountain ? "#eef5fa" : "#34313b";
     ctx.lineWidth = 3;
     ctx.strokeRect(x + 4, y + 8, size - 8, size - 12);
   }
@@ -712,7 +789,8 @@ function drawEnemy(enemy, cameraX, cameraY) {
     return;
   }
 
-  const sprite = enemy.originArea === "sylvan" ? readySylvanSprite(enemy.visual) : null;
+  const sprite = ["sylvan", "azureApex", "controlledPlains"].includes(enemy.originArea)
+    ? readySylvanSprite(enemy.visual) : null;
   if (sprite) {
     const flying = enemy.visual === "flying";
     const width = enemy.width + 6;
