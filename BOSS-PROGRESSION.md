@@ -128,6 +128,70 @@ Prompt specifications used for each source:
 
 ## Verification
 
+### Postgame Kyle Rematch
+
+The original Kyle encounter, stats, dialogue, rewards and credits remain intact.
+Credits now offer Continue Exploring. Completed slots resume exploration rather
+than repeatedly opening credits. Original victory unlocks a repeatable Kyle NPC
+at tile (8,8) inside Pristine Castle. Talk to him to explicitly start the rematch.
+Old completed saves gain this NPC on load. Winning grants the Rematch sticker
+once, with no repeatable DP reward. The placeholder sticker uses the colored
+border-circle system until Luciano provides artwork.
+
+The rematch has 10,000 health, 1,000 attack and 50 defense. Phase two begins at
+5,000 health and stays active through healing. These requested stats are an
+extreme challenge against current player health; the first fight is unaffected.
+
+Defaults chosen for unspecified details live in `kyleRematchRules`:
+
+- Kyle cycles Strike, Summon, then the build-specific move. Stuns skip his action.
+  The next move is shown in the battle status panel.
+- Phase one summons one level-100 cube or soul; phase two can summon two. At most
+  two summons live at once, and new arrivals cannot attack on their arrival turn.
+  Summons alternate cube/soul artwork, stay inside the battle and award no DP.
+- Every fifth landed Kyle hit triggers 50 defense-ignoring Wither damage. In
+  phase two it also seals 50 maximum health, with a minimum healing cap of one.
+  Healing and Extra Life cannot restore sealed maximum health during the battle.
+- Shields have 200 health, 2 defense and no attack. While a shield stands,
+  each landed Kyle hit raises his defense by one. Destroying it resets defense
+  to 50. Thorn walls retaliate for 5 damage per hit, against physical or magic.
+- Toxic poison has a 50% application chance, three turns per stack, a maximum
+  of three stacks, and deals 2% of pre-battle maximum health per stack per turn.
+  Kyle's life steal heals half the damage he actually deals.
+- Percentage special damage uses 2% of the current healing cap, rounded with a
+  minimum of one. Draining Curse retaliation is 5 damage per hit; each cast
+  reduces attack and defense by one, with a minimum stat of one.
+
+| Tier-two choices: attack / health / defense | Special move |
+| --- | --- |
+| Magic / Life Steal / Greater Defense | Leech Shield; target and break it to remove growing defense |
+| Greater Damage / Greater Health / Greater Defense | Foresight: up to two critical blocks and one stun evasion; charges refresh, not stack |
+| Greater Damage / Life Steal / Greater Defense | Toxic Leech: 2% damage, poison chance and life steal |
+| Greater Damage / Greater Health / Thorns | Toggle 15-damage physical retaliation, or 30 on critical hits, per hit |
+| Magic / Greater Health / Greater Defense | Death's Wager: 5% instant defeat in phase one, 10% in phase two; Extra Life can save the player |
+| Magic / Greater Health / Thorns | Full heal once per phase; healing cannot reset the phase or replenish its heal |
+| Magic / Life Steal / Thorns | Light Spell normal attacks with life steal; Draining Curse adds all-hit retaliation and temporary stat loss |
+| Greater Damage / Life Steal / Thorns | Targetable Thorn Wall with growing defense and retaliation |
+
+Incomplete tier-two builds use normal Strike for the special slot. Physical
+retaliation excludes Light Spell, Soul Spell, Starfall and Flurry's spell hits.
+Summons and shields use the existing multi-target battle interface. Defeating
+Kyle wins immediately even if summoned targets remain. Player death takes
+precedence over a simultaneous retaliation victory.
+
+The map NPC is cloned into battle. Temporary creatures, phase flags, poison,
+shield defense and stat/max-health changes never enter a save snapshot. Rematch
+autosaves are suppressed until cleanup. Leave Rematch restores pre-battle health
+and stats; reload resumes the pre-encounter checkpoint. Victory/loss restore
+permanent stats and the normal healing cap. Loss uses the ordinary revive screen.
+Reset or switching slots also cleans up. The original Kyle's defeated state and
+all other progression are preserved.
+
+Run `node tests/map-regression.cjs --rematch-only` for desktop HTTP and mobile
+direct-file checks covering all eight builds, original victory, old completed
+saves, phases, summon caps, shields, Wither, critical/stun protection, retaliation,
+healing, poison, cleanup, checkpoint reload and the persistent repeat-win sticker.
+
 Run `node tests/map-regression.cjs`. It checks castle progression, existing
 combat, exact boss release counts, rewards, Wither, shared defeat state, safe
 spawns, resident movement and persistence, stairs, reset, sprite transparency,

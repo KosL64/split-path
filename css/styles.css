@@ -64,6 +64,28 @@ button:disabled {
   place-items: center;
 }
 
+.save-shell { width: min(100%, 760px); }
+#save-slots { display: grid; gap: 18px; margin: 26px 0; }
+.save-card { position: relative; display: flex; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.save-open { flex: 1; min-width: 0; padding: 18px; border: 0; background: transparent; text-align: left; }
+.save-open strong, .save-open span { display: block; }
+.save-open strong { color: var(--gold); font-size: 1.15rem; margin-bottom: 7px; }
+.save-open span { color: var(--muted); line-height: 1.5; font-weight: 400; }
+.save-delete { align-self: center; margin: 12px; padding: 10px; color: var(--rose); background: transparent; }
+.save-delete svg { width: 22px; height: 22px; display: block; }
+.save-sticker { position: absolute; top: -24px; width: 48px; height: 48px; background-position: center; background-repeat: no-repeat; background-size: contain; image-rendering: pixelated; }
+.save-sticker.sticker-sprite { border: 0; border-radius: 0; box-shadow: none; }
+.save-sticker.sticker-blue, .save-sticker.sticker-magenta { top: -9px; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--dark); box-shadow: 0 0 0 1px rgba(255,255,255,.28); }
+.save-sticker.sticker-blue { background: #287bff; }
+.save-sticker.sticker-magenta { background: #e34bbd; }
+#save-storage-note { color: var(--muted); font-size: .9rem; }
+#save-confirm { max-width: min(92vw, 480px); color: var(--ink); background: #24222a; border: 1px solid var(--line); border-radius: 12px; padding: 24px; }
+#save-confirm::backdrop { background: rgba(0,0,0,.75); }
+.save-confirm-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.danger-button { color: var(--rose); border-color: var(--rose); }
+#save-status { position: fixed; bottom: 12px; right: 12px; max-width: min(90vw, 460px); z-index: 20; margin: 0; background: #24222a; border-radius: 8px; }
+#save-status:not(:empty) { padding: 12px 18px; border: 1px solid var(--line); }
+
 #title-screen {
   grid-template-columns: minmax(0, 380px) minmax(0, 460px);
   justify-content: center;
@@ -331,6 +353,7 @@ canvas {
   color: var(--muted);
   font-weight: 800;
 }
+.battle-stats label.hidden { display: none; }
 
 meter {
   width: 100%;
@@ -604,6 +627,27 @@ meter {
   display: none;
 }
 
+/* Original .enemy-cube styling above remains the missing-image/revert fallback. */
+.enemy-cube.sprite-enemy {
+  height: 140px; max-width: 100%; border: 1px solid #81798b; border-radius: 14px; padding: 6px;
+  background-color: #605968; background-position: center; background-size: contain;
+  background-origin: content-box; background-repeat: no-repeat; box-shadow: none;
+}
+
+#rematch-status { padding: 12px; border: 1px solid var(--violet); border-radius: 8px; color: var(--ink); background: #302a3b; line-height: 1.5; }
+#rematch-status.hidden, #rematch-retreat.hidden { display: none; }
+#rematch-retreat { margin-bottom: 12px; }
+.enemy-cube.sprite-enemy::before, .enemy-cube.sprite-enemy::after { display: none; }
+.enemy-cube.sprite-enemy.flying-enemy { height: 176px; background-position: center top; background-size: auto 100%; }
+.enemy-cube.sprite-enemy.flying-enemy::after {
+  display: block; top: auto; bottom: 0; left: 20%; right: auto;
+  width: 60%; height: 8px; border-radius: 50%; background: rgba(0,0,0,.4);
+}
+@media (max-width: 600px) {
+  .enemy-cube.sprite-enemy { height: 100px; }
+  .enemy-cube.sprite-enemy.flying-enemy { height: 132px; }
+}
+
 .tree-node strong {
   display: grid;
   place-items: center;
@@ -730,16 +774,28 @@ meter {
 .divine-tree .tree-node[data-tooltip]:hover::after,
 .divine-tree .tree-node[data-tooltip]:focus-visible::after { display: block; }
 .divine-paths { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
-.divine-path { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.divine-path { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: end; gap: 12px; min-width: 0; padding: 18px 4px 4px; }
+.divine-connectors { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.divine-connector-line { stroke: #201f24; stroke-width: 5; stroke-linecap: round; }
+.divine-tier { position: relative; z-index: 1; display: grid; align-items: center; justify-items: center; gap: 4px; width: 100%; }
+.divine-tree .tree-node:disabled { opacity: 1; }
+.divine-tree .tree-node:disabled > * { opacity: .45; }
+.divine-tree .tree-node.purchased > * { opacity: .85; }
+.divine-path:has(.tree-node:hover), .divine-path:has(.tree-node:focus-visible),
+.divine-tier:has(.tree-node:hover), .divine-tier:has(.tree-node:focus-visible) { z-index: 2; }
+.divine-tree .tree-node:hover, .divine-tree .tree-node:focus-visible { z-index: 3; }
+.divine-tier-1 { margin-top: 4px; }
+.divine-tier .tree-node { width: min(100%, 102px); min-height: 96px; aspect-ratio: 1; padding: 7px 4px; gap: 3px; }
+.divine-tier .tree-node strong { width: 23px; height: 23px; font-size: .9rem; }
+.divine-tier .tree-node span { font-size: .69rem; line-height: 1.05; overflow-wrap: anywhere; }
+.divine-tier .tree-node small { font-size: .61rem; }
+.divine-tier-1 .tree-node { width: 124px; min-height: 124px; }
+.divine-tier-1 .tree-node span { font-size: .85rem; }
 .path-branches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; flex: 1; }
 .upgrade-branch { display: flex; flex-direction: column; align-items: center; justify-content: end; min-width: 0; }
 .upgrade-children { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: end; justify-items: center; width: 100%; }
 .upgrade-children > :only-child { grid-column: 1 / -1; }
 .upgrade-children > :last-child:nth-child(3) { grid-column: 1 / -1; }
-.divine-tree .node-tier3 { width: 100%; max-width: 92px; min-height: 100px; aspect-ratio: auto; padding: 8px 4px; font-size: .75rem; }
-.divine-tree .node-tier3 strong { width: 24px; height: 24px; font-size: 1rem; }
-.divine-tree .node-tier3 span { font-size: .75rem; overflow-wrap: anywhere; }
-.divine-tree .node-small { width: 100%; max-width: 124px; }
 .upgrade-stem { height: 28px; width: 2px; background: var(--line); }
 .upgrade-children:not(:empty) { position: relative; padding-bottom: 12px; }
 .upgrade-children:not(:empty)::after { content: ""; position: absolute; bottom: 0; left: 25%; right: 25%; height: 2px; background: var(--line); }
@@ -759,3 +815,78 @@ meter {
 @media (max-width: 480px) {
   .divine-path-health .upgrade-children { grid-template-columns: 1fr; }
 }
+
+.title-buttons { display: grid; gap: 12px; width: min(100%, 280px); }
+.options-panel { width: min(100%, 760px); padding: 28px; border: 2px solid var(--line); border-radius: 12px; background: var(--panel); box-shadow: 0 24px 80px rgba(0,0,0,.36); }
+.controls-disclosure { margin-top: 22px; border: 1px solid var(--line); border-radius: 9px; background: rgba(0,0,0,.12); }
+.controls-disclosure summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; cursor: pointer; font-size: 1.05rem; font-weight: 700; }
+.controls-disclosure summary::marker { color: var(--gold); }
+.controls-disclosure summary small { color: var(--muted); font-size: .82rem; font-weight: 400; }
+.controls-hint { margin: 0 14px 10px; color: var(--muted); font-size: .9rem; }
+.controls-list { display: grid; gap: 7px; padding: 0 12px; }
+.controls-reset { display: block; margin: 12px; }
+.option-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 58px; border-bottom: 1px solid var(--line); }
+.option-row input[type="checkbox"] { width: 22px; height: 22px; accent-color: var(--gold); }
+.option-row input[type="range"] { width: min(45%, 260px); accent-color: var(--gold); }
+.option-row output { display: inline-block; min-width: 48px; margin-left: 8px; color: var(--gold); text-align: right; }
+.control-binding { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: rgba(0,0,0,.12); }
+.control-binding button { min-width: 112px; }
+.control-binding button.waiting { border-color: var(--gold); color: var(--gold); }
+.option-actions { display: flex; justify-content: space-between; gap: 12px; margin-top: 22px; }
+.kyle-joke { margin-top: 20px; padding: 18px; text-align: center; border: 1px solid var(--line); border-radius: 10px; }
+.kyle-joke img { display: block; max-width: min(100%, 360px); max-height: 42vh; object-fit: contain; margin: 0 auto; }
+.battle-targets { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin-top: 4px; }
+.battle-targets.hidden { display: none; }
+.battle-target { display: grid; gap: 5px; min-width: 0; padding: 9px 12px; text-align: left; background: #201e25; }
+.battle-target span { color: var(--ink); }
+.battle-target small { color: var(--muted); font-weight: 400; }
+.battle-target meter { height: 14px; }
+.battle-target.selected { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(242,201,95,.18); }
+.battle-target.stunned span::after { content: " · stunned"; color: var(--aqua); font-size: .8em; }
+#battle-target-cancel { justify-self: center; margin-top: 8px; }
+.battle-stage.multi-battle { display: grid; grid-template-columns: minmax(145px, .7fr) minmax(0, 2fr); grid-template-rows: auto 1fr; align-items: start; gap: 12px 26px; min-height: 330px; padding: 12px 0; overflow: visible; }
+.battle-stage.multi-battle #battle-player { grid-column: 1; grid-row: 1; }
+.battle-stage.multi-battle .battle-beam,
+.battle-stage.multi-battle #battle-enemy { display: none; }
+.battle-stage.multi-battle ~ .battle-stats { display: none; }
+.multi-player-stats { grid-column: 1; grid-row: 2; display: grid; align-content: start; gap: 7px; width: 100%; color: var(--muted); font-size: .9rem; }
+.multi-player-stats.hidden,
+.multi-enemy-formation.hidden { display: none; }
+.multi-player-stats meter,
+.multi-enemy-card meter { width: 100%; height: 24px; }
+.multi-player-stats meter::-webkit-meter-bar,
+.multi-enemy-card meter::-webkit-meter-bar { background: #ddd; border: 2px solid #333; border-radius: 999px; }
+.multi-player-stats meter::-webkit-meter-optimum-value,
+.multi-enemy-card meter::-webkit-meter-optimum-value { background: #00ed00; border-radius: 999px; }
+.multi-player-stats meter::-moz-meter-bar,
+.multi-enemy-card meter::-moz-meter-bar { background: #00ed00; }
+.multi-enemy-formation { grid-column: 2; grid-row: 1 / span 2; display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); align-items: start; gap: 12px; min-width: 0; }
+.multi-enemy-card { display: grid; justify-items: center; gap: 5px; min-width: 0; text-align: center; }
+.multi-enemy-name { max-width: 100%; color: var(--ink); font-size: .85rem; font-weight: 800; }
+.multi-enemy-face { width: 88px; height: 80px; border-color: #18121b; background: #780080; box-shadow: none; }
+.multi-enemy-face::before,
+.multi-enemy-face::after { background: #ff00a8; }
+.multi-enemy-face.targeted { outline: 5px solid #fff000; outline-offset: 3px; }
+.multi-enemy-face.restored { background: #f1ead8; box-shadow: 0 0 24px rgba(242,201,95,.45); }
+.multi-enemy-face.restored::before,
+.multi-enemy-face.restored::after { background: #34313b; }
+.multi-enemy-face.soul { border-radius: 50%; }
+.multi-enemy-face.sprite-enemy { width: 88px; height: 100px; border-radius: 12px; background-color: #605968; box-shadow: none; }
+.multi-enemy-face.sprite-enemy.flying-enemy { height: 128px; }
+.multi-enemy-stats { color: var(--muted); font-size: .85rem; }
+.multi-enemy-card.restored { opacity: .58; }
+@media (max-width: 600px) {
+  .options-panel { padding: 20px 16px; }
+  .option-actions { flex-wrap: wrap; }
+  .option-actions button { flex: 1; }
+  .battle-targets { grid-template-columns: 1fr 1fr; }
+  .battle-stage.multi-battle { grid-template-columns: minmax(92px, .6fr) minmax(0, 2fr); gap: 10px; min-height: 285px; }
+  .battle-stage.multi-battle #battle-player { width: 84px; height: 78px; }
+  .multi-enemy-formation { grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 8px; }
+  .multi-enemy-face { width: 70px; height: 64px; }
+  .multi-enemy-face.sprite-enemy { width: 70px; height: 80px; }
+  .multi-enemy-face.sprite-enemy.flying-enemy { height: 108px; }
+}
+
+.option-row > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.option-row > span small { flex-basis: 100%; color: var(--muted); font-weight: 400; }

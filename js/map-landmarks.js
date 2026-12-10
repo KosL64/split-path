@@ -8,7 +8,26 @@ const landscape = {
   spring: { x: 26, y: 55, width: 10, height: 7 }
 };
 const environmentState = { springSince: null, cloudSince: null };
+const azureMountainFloors = Array.from({ length: 10 }, (_, index) => "azureMountainFloor" + (index + 1));
 let landscapeReachableTiles = new Set();
+
+function isAzureMountainArea(areaId = currentAreaId) {
+  return areaId === "azureMountain" || areaId === "azurePeak" || azureMountainFloors.includes(areaId);
+}
+
+function isAzureWinterNight(date = new Date()) {
+  const month = date.getMonth();
+  const day = date.getDate();
+  const winterDate = (month === 11 && day >= 21) || month === 0 || month === 1 || (month === 2 && day <= 20);
+  const minutes = date.getHours() * 60 + date.getMinutes();
+  return winterDate && (minutes >= 18 * 60 + 30 || minutes <= 7 * 60 + 30);
+}
+
+function azureMountainIsSnowing(areaId = currentAreaId) {
+  if (!isAzureMountainArea(areaId) || areaId === "azurePeak") return false;
+  const floor = areas[areaId]?.mountainFloor;
+  return floor === 10 || isAzureWinterNight();
+}
 
 function initializeLandscapeReachability() {
   // Cache traversable player configurations before spawning enemies, with villages locked.
@@ -219,11 +238,49 @@ function buildLandscapeFeatures() {
   });
   const mountain = createAreaGrid(40, 28, "^", "^");
   for (let y = 5; y < 22; y += 5) fillRectTiles(mountain, y % 2 ? 12 : 22, y, 5, 2, "R");
-  mountain[25][5] = "E";
   areas.azureMountain = {
-    name: "Azure Mountain", width: 40, height: 28, start: { x: 5, y: 23 },
-    cameraX: 0, cameraY: 0, healed: true, enemies: [], layer: 2,
-    map: finishAreaGrid(mountain), exteriorDoor: { areaId: "azureVillage", x: 34, y: 7 }
+    name: "Azure Mountain - Floor 0", width: 40, height: 28, start: { x: 5, y: 23 },
+    cameraX: 0, cameraY: 0, healed: true, enemies: [], layer: 3, mountainFloor: 0,
+    map: finishAreaGrid(mountain),
+    teleportPads: [
+      { x: 20, y: 2, target: "azureMountainFloor1", arrival: { x: 20, y: 4 }, direction: "up" },
+      { x: 20, y: 24, target: "azureVillage", arrival: { x: 22, y: 26 }, direction: "down" }
+    ]
+  };
+  for (let floor = 1; floor <= 10; floor += 1) {
+    const width = 40 - Math.floor(floor / 2);
+    const height = 28 - Math.floor(floor / 2);
+    const areaId = "azureMountainFloor" + floor;
+    const grid = createAreaGrid(width, height, "^", ".");
+    for (let row = 5; row < height - 4; row += 5) {
+      const ledgeX = row % 2 ? Math.floor(width * 0.28) : Math.floor(width * 0.58);
+      fillRectTiles(grid, ledgeX, row, 5, 2, "R");
+    }
+    const center = Math.floor(width / 2);
+    fillRectTiles(grid, center - 1, 2, 3, height - 4, ".");
+    const downTarget = floor === 1 ? "azureMountain" : "azureMountainFloor" + (floor - 1);
+    const upTarget = floor === 10 ? "azurePeak" : "azureMountainFloor" + (floor + 1);
+    const downWidth = floor === 1 ? 40 : 40 - Math.floor((floor - 1) / 2);
+    const downHeight = floor === 1 ? 28 : 28 - Math.floor((floor - 1) / 2);
+    const upWidth = floor === 10 ? 30 : 40 - Math.floor((floor + 1) / 2);
+    areas[areaId] = {
+      name: "Azure Mountain - Floor " + floor, width, height,
+      start: { x: center, y: height - 4 }, cameraX: 0, cameraY: 0,
+      healed: false, enemies: [], layer: 3, mountainFloor: floor,
+      map: finishAreaGrid(grid),
+      teleportPads: [
+        { x: center, y: 2, target: upTarget, arrival: { x: Math.floor(upWidth / 2), y: 4 }, direction: "up" },
+        { x: center, y: height - 3, target: downTarget,
+          arrival: { x: Math.floor(downWidth / 2), y: downHeight - 5 }, direction: "down" }
+      ]
+    };
+  }
+  const peak = createAreaGrid(30, 20, "^", ".");
+  areas.azurePeak = {
+    name: "Azure Peak", width: 30, height: 20, start: { x: 15, y: 3 },
+    cameraX: 0, cameraY: 0, healed: true, enemies: [], layer: 3,
+    mountainPeak: true, mountainFloor: 11, map: finishAreaGrid(peak),
+    teleportPads: [{ x: 15, y: 2, target: "azureMountainFloor10", arrival: { x: 17, y: 18 }, direction: "down" }]
   };
 }
 
@@ -298,7 +355,52 @@ function drawLandscapeTile(tile, x, y) {
   }
 }
 
+function drawAzureMountainClouds() {
+  ctx.save();
+  ctx.fillStyle = "rgba(240,248,250,.88)";
+  const edge = 24;
+  for (let i = 0; i < 12; i += 1) {
+    const x = i * 76 - 14;
+    const y = (i % 2) * 9 - 16;
+    ctx.beginPath();
+    ctx.ellipse(x + 28, y + edge, 45, 25, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + 64, y + edge + 5, 38, 21, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(x + 28, canvas.height - edge, 45, 25, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + 64, canvas.height - edge + 5, 38, 21, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let i = 0; i < 8; i += 1) {
+    const y = i * 74 - 12;
+    ctx.beginPath();
+    ctx.ellipse(edge, y + 24, 28, 43, 0, 0, Math.PI * 2);
+    ctx.ellipse(canvas.width - edge, y + 24, 28, 43, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawAzureMountainSnow() {
+  const time = performance.now();
+  ctx.save();
+  ctx.fillStyle = "rgba(255,255,255,.88)";
+  for (let i = 0; i < 52; i += 1) {
+    const x = (i * 83 + Math.sin(time / 1100 + i) * 13) % canvas.width;
+    const y = (i * 47 + time * (0.018 + (i % 4) * 0.004)) % canvas.height;
+    ctx.beginPath();
+    ctx.arc(x, y, i % 7 === 0 ? 3 : 1.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawWorldAtmosphere() {
+  if (isAzureMountainArea()) {
+    const floor = areas[currentAreaId].mountainFloor;
+    if (floor >= 7 && floor <= 10) drawAzureMountainClouds();
+    if (azureMountainIsSnowing()) drawAzureMountainSnow();
+  }
   const village = areas.azureVillage;
   if (!areas[currentAreaId].world) return;
   const size = config.tileSize;
@@ -310,6 +412,47 @@ function drawWorldAtmosphere() {
   for (let i = 0; i < 10; i += 1) {
     ctx.beginPath();
     ctx.ellipse(x + 18 + i * 33, y + 36 + (i % 3) * 17, 43, 35, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawAzureMountainClouds() {
+  ctx.save();
+  ctx.fillStyle = "rgba(240,248,250,.88)";
+  const edge = 24;
+  for (let i = 0; i < 12; i += 1) {
+    const x = i * 76 - 14;
+    const y = (i % 2) * 9 - 16;
+    ctx.beginPath();
+    ctx.ellipse(x + 28, y + edge, 45, 25, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + 64, y + edge + 5, 38, 21, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(x + 28, canvas.height - edge, 45, 25, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + 64, canvas.height - edge + 5, 38, 21, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let i = 0; i < 8; i += 1) {
+    const y = i * 74 - 12;
+    ctx.beginPath();
+    ctx.ellipse(edge, y + 24, 28, 43, 0, 0, Math.PI * 2);
+    ctx.ellipse(canvas.width - edge, y + 24, 28, 43, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawAzureMountainSnow() {
+  const time = performance.now();
+  ctx.save();
+  ctx.fillStyle = "rgba(255,255,255,.88)";
+  for (let i = 0; i < 52; i += 1) {
+    const x = (i * 83 + Math.sin(time / 1100 + i) * 13) % canvas.width;
+    const y = (i * 47 + time * (0.018 + (i % 4) * 0.004)) % canvas.height;
+    const radius = i % 7 === 0 ? 3 : 1.8;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.restore();

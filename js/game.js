@@ -18,7 +18,16 @@ const upgradeDefinitions = {
   higherHealth: { cost: 15, requires: "greaterHealth", path: "health", tier: 3, choiceGroup: "greaterHealthTier3", choiceLimit: 2 },
   strengthen: { cost: 15, requires: "greaterHealth", path: "health", tier: 3, choiceGroup: "greaterHealthTier3", choiceLimit: 2 },
   healOverTime: { cost: 15, requires: "greaterHealth", path: "health", tier: 3, choiceGroup: "greaterHealthTier3", choiceLimit: 2 },
-  dodge: { cost: 15, requiresAny: ["greaterDefense", "thorns"], path: "defense", tier: 3 }
+  dodge: { cost: 15, requiresAny: ["greaterDefense", "thorns"], path: "defense", tier: 3 },
+  flurry: { cost: 15, requiresAny: ["lightSpell2", "doubleAttack", "critRate"], path: "damage", tier: 4, attackBonus: 10 },
+  soulSpell3: { cost: 15, requires: "soulSpell2", path: "damage", tier: 4, attackBonus: 10, choiceGroup: "soulSpellTier4", choiceLimit: 1 },
+  soulBomb: { cost: 15, requires: "soulSpell2", path: "damage", tier: 4, attackBonus: 10, choiceGroup: "soulSpellTier4", choiceLimit: 1 },
+  poison: { cost: 15, requires: "wither", path: "health", tier: 4, healthBonus: 10, choiceGroup: "poisonTier4", choiceLimit: 1 },
+  venom: { cost: 15, requires: "wither", path: "health", tier: 4, healthBonus: 10, choiceGroup: "poisonTier4", choiceLimit: 1 },
+  strengthen2: { cost: 15, requires: "strengthen", path: "health", tier: 4, healthBonus: 10 },
+  healOverTime2: { cost: 15, requires: "healOverTime", path: "health", tier: 4, healthBonus: 10 },
+  defendPlus: { cost: 15, requires: "greaterDefense", path: "defense", tier: 4, defenseBonus: 10 },
+  reflect: { cost: 15, requires: "thorns", path: "defense", tier: 5, defenseBonus: 10 }
 };
 
 const storySlides = [
@@ -29,6 +38,87 @@ const storySlides = [
   "By restoring cubes, the king can regain their power."
 ];
 
+const optionDefaults = {
+  doubleBattles: true,
+  volume: 0.35,
+  autoRun: false,
+  teaQueenCover: false,
+  controls: {
+    moveUp: ["w", "arrowup"], moveDown: ["s", "arrowdown"],
+    moveLeft: ["a", "arrowleft"], moveRight: ["d", "arrowright"],
+    sprint: ["shift", "x"], interact: ["z", "enter"],
+    battleTiming: ["z"], divinePath: ["u"], quickExit: ["e", "m"]
+  }
+};
+const controlLabels = {
+  moveUp: "Move up", moveDown: "Move down", moveLeft: "Move left", moveRight: "Move right",
+  sprint: "Sprint", interact: "Talk / interact", battleTiming: "Battle timing", divinePath: "Divine Path", quickExit: "Quick exit"
+};
+function loadGameOptions() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("splitPathOptions") || "null");
+    return { ...optionDefaults, ...saved, controls: { ...optionDefaults.controls, ...(saved?.controls || {}) } };
+  } catch { return { ...optionDefaults, controls: { ...optionDefaults.controls } }; }
+}
+let gameOptions = loadGameOptions();
+function saveGameOptions() {
+  try { localStorage.setItem("splitPathOptions", JSON.stringify(gameOptions)); }
+  catch { document.querySelector("#options-status").textContent = "Settings could not be saved in this browser."; }
+}
+function bindingKeys(action) {
+  const value = gameOptions.controls[action];
+  return Array.isArray(value) ? value : [value];
+}
+function keyMatches(action, key) { return bindingKeys(action).includes(key); }
+function keyIsDown(action) { return bindingKeys(action).some(key => keys.has(key)); }
+function displayKey(key) {
+  return ({ arrowup: "↑", arrowdown: "↓", arrowleft: "←", arrowright: "→", " ": "Space" })[key] || key.charAt(0).toUpperCase() + key.slice(1);
+}
+function displayBinding(action) { return bindingKeys(action).map(displayKey).join(" / "); }
+function renderControlBindings() {
+  const list = document.querySelector("#controls-list"); list.replaceChildren();
+  Object.keys(controlLabels).forEach(action => {
+    const row = document.createElement("div"); row.className = "control-binding";
+    const label = document.createElement("span"); label.textContent = controlLabels[action];
+    const button = document.createElement("button"); button.type = "button";
+    button.className = bindingCaptureAction === action ? "waiting" : "";
+    button.textContent = bindingCaptureAction === action ? "Press a key…" : displayBinding(action);
+    button.addEventListener("click", () => {
+      bindingCaptureAction = action;
+      document.querySelector("#options-status").textContent = "Press a key for " + controlLabels[action] + ".";
+      renderControlBindings();
+    });
+    row.append(label, button); list.append(row);
+  });
+}
+function applyTitleCover() {
+  const cover = document.querySelector("#title-screen .hero-art");
+  if (!cover) return;
+  if (gameOptions.teaQueenCover) {
+    cover.src = "img/assets/kyle-tea-cover.png"; cover.alt = "Tea Queen cover art";
+    cover.width = 459; cover.height = 587;
+  } else {
+    cover.src = "Split-Path_Cover_Art.png"; cover.alt = "Split Path cover art by Luciano";
+    cover.width = 288; cover.height = 386;
+  }
+}
+function renderOptions() {
+  document.querySelector("#double-battles-option").checked = gameOptions.doubleBattles;
+  document.querySelector("#audio-volume-option").value = Math.round(gameOptions.volume * 100);
+  document.querySelector("#audio-volume-value").value = Math.round(gameOptions.volume * 100) + "%";
+  document.querySelector("#auto-run-option").checked = gameOptions.autoRun;
+  const coverToggle = document.querySelector("#kyle-joke-button");
+  coverToggle.textContent = gameOptions.teaQueenCover ? "??? (ON)" : "??? (OFF)";
+  coverToggle.setAttribute("aria-pressed", String(gameOptions.teaQueenCover));
+  applyTitleCover();
+  renderControlBindings();
+  const strip = document.querySelector("#control-strip");
+  if (strip) strip.textContent = "Move ↑ " + displayBinding("moveUp") + " · ↓ " + displayBinding("moveDown")
+    + " · ← " + displayBinding("moveLeft") + " · → " + displayBinding("moveRight")
+    + " | Sprint: " + displayBinding("sprint") + " | Interact: " + displayBinding("interact")
+    + " | Divine Path: " + displayBinding("divinePath");
+}
+
 function statsForLevel(level) {
   return {
     attack: minimumStat(Math.round((level - 2) + 5)),
@@ -37,111 +127,211 @@ function statsForLevel(level) {
   };
 }
 
-function minimumStat(value) {
-  return Math.max(1, value);
-}
+function minimumStat(value) { return Math.max(1, value); }
 
 function showScreen(name) {
-  Object.values(screens).forEach((screen) => screen.classList.remove("active"));
-  screens[name].classList.add("active");
-  currentScreen = name;
+  const nextScreen = screens[name] || document.querySelector("#" + name + "-screen");
+  if (!nextScreen) { console.error("Unknown or missing screen:", name); return; }
+  screens[name] = nextScreen;
+  Object.values(screens).filter(screen => screen?.classList).forEach(screen => screen.classList.remove("active"));
+  nextScreen.classList.add("active"); currentScreen = name; keys.clear();
+  if (name === "game") {
+    nextScreen.focus({ preventScroll: true });
+    window.setTimeout(() => {
+      if (currentScreen !== "game") return;
+      keys.clear();
+      nextScreen.focus({ preventScroll: true });
+    }, 0);
+  }
+  if (["game", "upgrades", "credits", "story"].includes(name)) saveProgress();
 }
 
 function startGame() {
-  enterArea("pristineCastle");
-  showScreen("game");
+  if (activeSaveSlot !== null) saveSession.introComplete = true;
+  enterArea("pristineCastle"); showScreen("game");
   if (!animationFrameId) animationFrameId = requestAnimationFrame(gameLoop);
 }
 
 function renderStory() {
   const slide = storySlides[storyIndex];
-  document.querySelector("#story-slide").innerHTML = `
-    <div class="story-copy">
-      <p class="eyebrow">Story ${storyIndex + 1} / ${storySlides.length}</p>
-      <p class="story-text">${slide}</p>
-    </div>
-  `;
-
-  const progress = document.querySelector("#story-progress");
-  progress.innerHTML = "";
+  document.querySelector("#story-slide").innerHTML = '<div class="story-copy"><p class="eyebrow">Story '
+    + (storyIndex + 1) + ' / ' + storySlides.length + '</p><p class="story-text">' + slide + '</p></div>';
+  const progress = document.querySelector("#story-progress"); progress.replaceChildren();
   storySlides.forEach((_, index) => {
-    const dot = document.createElement("button");
-    dot.className = `story-dot${index === storyIndex ? " active" : ""}`;
-    dot.type = "button";
-    dot.setAttribute("aria-label", `Go to story slide ${index + 1}`);
-    dot.addEventListener("click", () => {
-      storyIndex = index;
-      renderStory();
-    });
-    progress.append(dot);
+    const dot = document.createElement("button"); dot.className = "story-dot" + (index === storyIndex ? " active" : "");
+    dot.type = "button"; dot.setAttribute("aria-label", "Go to story slide " + (index + 1));
+    dot.addEventListener("click", () => { storyIndex = index; renderStory(); }); progress.append(dot);
   });
-
   document.querySelector("#story-prev").disabled = storyIndex === 0;
   document.querySelector("#story-next").textContent = storyIndex === storySlides.length - 1 ? "Begin Journey" : "Next";
 }
 
 function nextStory() {
   if (storyIndex >= storySlides.length - 1) startGame();
-  else {
-    storyIndex += 1;
-    renderStory();
-  }
+  else { storyIndex += 1; renderStory(); }
 }
 
 function updateHud() {
   const locationName = areas[currentAreaId].name;
-  document.querySelector("#divine-points").textContent = `DP: ${playerState.divinePoints}`;
-  document.querySelector("#player-stats").textContent = `${locationName} | Power ${playerState.restorePower} | Guard ${playerState.defense} | Health ${playerState.health}/${playerState.maxHealth}`;
-  document.querySelector("#upgrade-points").textContent = `DP: ${playerState.divinePoints}`;
+  document.querySelector("#divine-points").textContent = "DP: " + playerState.divinePoints;
+  document.querySelector("#player-stats").textContent = locationName + " | Power " + playerState.restorePower
+    + " | Guard " + playerState.defense + " | Health " + playerState.health + "/" + playerState.maxHealth;
+  document.querySelector("#upgrade-points").textContent = "DP: " + playerState.divinePoints;
+}
+
+function livingBattleEnemies() { return battleEnemies.filter(enemy => !enemy.restored && enemy.control > 0); }
+
+function updateBattleEnemyDisplay() {
+  applyBattleEnemyPortrait(document.querySelector("#battle-enemy"), activeEnemy);
+}
+
+function applyBattleEnemyPortrait(face, enemy) {
+  face.classList.remove("restored", "boss-cube", "sprite-enemy", "flying-enemy"); face.style.backgroundImage = "";
+  const bossSprite = enemy?.regionBoss ? regionalBossSprites[enemy.regionBoss] : kyleSprite;
+  if (enemy?.kind === "boss" && bossSprite.complete && bossSprite.naturalWidth > 0) {
+    face.classList.add("boss-cube"); face.style.backgroundImage = 'url("' + bossSprite.src + '")';
+  } else if (enemy && enemy.kind !== "boss" && config.battleEnemySprites) {
+    const sprite = readySylvanSprite(enemy.visual);
+    if (sprite) {
+      face.classList.add("sprite-enemy");
+      face.classList.toggle("flying-enemy", enemy.visual === "flying");
+      face.style.backgroundImage = 'url("' + sprite.src + '")';
+    }
+  }
+}
+
+function updateMultiBattleDisplay() {
+  const stage = document.querySelector(".battle-stage");
+  const formation = document.querySelector("#multi-enemy-formation");
+  const playerStats = document.querySelector("#multi-player-stats");
+  const multi = battleEnemies.length > 1;
+  stage.classList.toggle("multi-battle", multi);
+  formation.classList.toggle("hidden", !multi);
+  playerStats.classList.toggle("hidden", !multi);
+  if (!multi) return;
+
+  const playerMeter = playerStats.querySelector("meter");
+  playerMeter.max = playerState.maxHealth;
+  playerMeter.value = playerState.health;
+  playerStats.querySelector('span').textContent = kyleRematch
+    ? `${playerState.health}/${playerState.maxHealth} HP · Atk ${playerState.restorePower} · Def ${playerState.defense}` : 'Stats';
+  formation.replaceChildren();
+  battleEnemies.forEach((enemy, index) => {
+    const card = document.createElement("div");
+    const isSoul = enemy.visual === "flying";
+    card.className = "multi-enemy-card" + (enemy === activeEnemy ? " targeted" : "") + (enemy.restored || enemy.control <= 0 ? " restored" : "");
+    card.style.setProperty("--enemy-index", index);
+    const name = document.createElement("span");
+    name.className = "multi-enemy-name";
+    name.textContent = enemy.battleLabel || enemy.name || "Enemy";
+    const face = document.createElement("div");
+    face.className = "battle-cube enemy-cube multi-enemy-face" + (isSoul ? " soul" : "") + (enemy === activeEnemy ? " targeted" : "");
+    applyBattleEnemyPortrait(face, enemy);
+    card.style.marginTop = Math.min(index, 3) * 22 + "px";
+    const meter = document.createElement("meter");
+    meter.min = 0; meter.max = enemy.controlMax || 1; meter.value = Math.max(0, enemy.control || 0);
+    meter.setAttribute("aria-label", (enemy.battleLabel || "Enemy") + " health");
+    const stats = document.createElement("span");
+    stats.className = "multi-enemy-stats";
+    stats.textContent = kyleRematch ? `${enemy.control}/${enemy.controlMax} · Atk ${enemy.attack} · Def ${enemy.defense}` : "Stats";
+    card.append(name, face, meter, stats);
+    formation.append(card);
+  });
+}
+
+function chooseBattleTarget(enemy) {
+  if (!enemy || enemy.restored || battleBusy) return;
+  activeEnemy = enemy; updateBattleEnemyDisplay(); updateBattleStats();
+  if (targetPickerOpen && pendingBattleAction) {
+    const action = pendingBattleAction; pendingBattleAction = null; targetPickerOpen = false;
+    updateBattleActions(); updateBattleStats(); performPlayerAttack(action);
+  }
+}
+
+function updateBattleTargets() {
+  const list = document.querySelector("#battle-targets");
+  const cancel = document.querySelector("#battle-target-cancel");
+  const canChooseTarget = targetPickerOpen && livingBattleEnemies().length > 1;
+  list.replaceChildren(); list.classList.toggle("hidden", !canChooseTarget);
+  cancel.classList.toggle("hidden", !canChooseTarget);
+  battleEnemies.forEach(enemy => {
+    const button = document.createElement("button"); button.type = "button";
+    button.className = "battle-target" + (enemy === activeEnemy ? " selected" : "") + (enemy.stunTurns > 0 ? " stunned" : "");
+    button.disabled = battleBusy || enemy.restored || enemy.control <= 0;
+    const name = document.createElement("span"); name.textContent = enemy.battleLabel || enemy.name || "Enemy";
+    const details = document.createElement("small");
+    details.textContent = enemy.restored ? "Restored" : "Lv " + enemy.level + " · " + enemy.control + " / " + enemy.controlMax + " Control";
+    const meter = document.createElement("meter"); meter.min = 0; meter.max = enemy.controlMax || 1; meter.value = Math.max(0, enemy.control || 0);
+    button.append(name, meter, details); button.addEventListener("click", () => chooseBattleTarget(enemy)); list.append(button);
+  });
+}
+
+function requestTargetedAction(action) {
+  const living = livingBattleEnemies();
+  if (!action.areaAttack && living.length > 1) {
+    pendingBattleAction = action; targetPickerOpen = true;
+    document.querySelector("#battle-message").textContent = "Choose a target before the quick-time starts.";
+    updateBattleActions(); updateBattleStats(); return;
+  }
+  performPlayerAttack(action);
 }
 
 function startBattle(enemy) {
   if (bossDefeated(enemy) || battleBusy) return;
-  clearAttackTiming();
-  clearSkillChecks();
-  window.clearTimeout(battleTimer);
-  soulSpellUsed = false;
-  enemyStunTurns = 0;
-  battleAttackBoost = 0;
-  battleDefenseBoost = 0;
-  witherAttackCount = 0;
-  healOverTimeAttackCount = 0;
-  strengthenMenuOpen = false;
-  activeEnemy = enemy;
-  battleBusy = false;
-  battleDefending = false;
-  enemy.control = enemy.controlMax;
-  magicMenuOpen = false;
-  const battleEnemy = document.querySelector("#battle-enemy");
-  battleEnemy.classList.remove("restored", "boss-cube");
-  battleEnemy.style.backgroundImage = "";
-  const bossSprite = enemy.regionBoss ? regionalBossSprites[enemy.regionBoss] : kyleSprite;
-  if (enemy.kind === "boss" && bossSprite.complete && bossSprite.naturalWidth > 0) {
-    battleEnemy.classList.add("boss-cube");
-    battleEnemy.style.backgroundImage = `url("${bossSprite.src}")`;
+  saveProgress(); clearAttackTiming(); clearSkillChecks(); window.clearTimeout(battleTimer);
+  if (enemy.rematchKyle) enemy = { ...enemy };
+  soulSpellUsed = false; soulSpellUsesThisBattle = 0; enemyStunTurns = 0;
+  defendPlusTriggered = false; defendPlusBlockNext = false; extraLifeActive = false;
+  lastPlayerAction = null; battleAttackBoost = 0; battleDefenseBoost = 0;
+  witherAttackCount = 0; healOverTimeAttackCount = 0; strengthenMenuOpen = false;
+  targetPickerOpen = false; pendingBattleAction = null; enemyPhaseInProgress = false;
+  battleEnemies = [enemy];
+  if (gameOptions.doubleBattles && enemy.kind !== "boss") {
+    visibleAreaEnemies().forEach(candidate => {
+      if (candidate === enemy || candidate.kind === "boss" || candidate.restored) return;
+      const dx = candidate.x + candidate.width / 2 - (enemy.x + enemy.width / 2);
+      const dy = candidate.y + candidate.height / 2 - (enemy.y + enemy.height / 2);
+      if (Math.hypot(dx, dy) <= config.tileSize) battleEnemies.push(candidate);
+    });
   }
-  document.querySelector("#battle-message").textContent = enemy.regionBoss
-    ? "A guardian has appeared."
-    : enemy.kind === "boss"
-    ? `${enemy.name} blocks the path. The final battle begins!`
-    : enemy.visual === "flying"
-    ? `A lv ${enemy.level} controlled soul spotted you.`
-    : `A level ${enemy.level} controlled cube lashes out. Purify it with your attacks.`;
-  updateBattleActions();
-  showScreen("battle");
-  setBattleButtons(false);
-  updateBattleStats();
+  const counts = { cube: 0, soul: 0 };
+  battleEnemies.forEach(participant => {
+    if (battleEnemies.length > 1) {
+      const type = participant.visual === "flying" ? "soul" : "cube";
+      counts[type] += 1; participant.battleLabel = (type === "soul" ? "Soul " : "Cube ") + counts[type];
+    } else {
+      delete participant.battleLabel;
+    }
+    participant.control = participant.controlMax; participant.poisonStacks = []; participant.stunTurns = 0;
+  });
+  activeEnemy = enemy; battleBusy = false; battleDefending = false; magicMenuOpen = false;
+  if (enemy.rematchKyle) beginKyleRematch(enemy);
+  updateBattleEnemyDisplay();
+  const joins = battleEnemies.length - 1;
+  document.querySelector("#battle-message").textContent = joins
+    ? enemy.battleLabel + " is surrounded! " + joins + " more " + (joins === 1 ? "enemy joins" : "enemies join") + " the battle."
+    : enemy.rematchKyle ? "Kyle challenges your Divine Path. The rematch begins!"
+    : enemy.regionBoss ? "A guardian has appeared."
+    : enemy.kind === "boss" ? enemy.name + " blocks the path. The final battle begins!"
+    : enemy.visual === "flying" ? "A lv " + enemy.level + " controlled soul spotted you."
+    : "A level " + enemy.level + " controlled cube lashes out. Purify it with your attacks.";
+  updateBattleActions(); showScreen("battle"); setBattleButtons(false); updateBattleStats();
 }
 
 function updateBattleStats() {
+  updateKyleRematchPhase();
+  document.querySelector("#enemy-control-heading").textContent = battleEnemies.length > 1 ? "Selected Target" : "Enemy Control";
   document.querySelector("#player-health-meter").max = playerState.maxHealth;
   document.querySelector("#player-health-meter").value = playerState.health;
-  document.querySelector("#player-health").textContent = `${playerState.health} / ${playerState.maxHealth}`;
+  document.querySelector("#player-health").textContent = playerState.health + " / " + playerState.maxHealth;
   document.querySelector("#enemy-control-meter").max = activeEnemy?.controlMax || 12;
   document.querySelector("#enemy-control-meter").value = activeEnemy?.control || 0;
   document.querySelector("#enemy-control").textContent = activeEnemy
-    ? `${activeEnemy.control} / ${activeEnemy.controlMax} | Lv ${activeEnemy.level} | Atk ${activeEnemy.attack} | Def ${activeEnemy.defense}`
+    ? (battleEnemies.length > 1 && activeEnemy.battleLabel ? activeEnemy.battleLabel + ": " : "") + activeEnemy.control + " / " + activeEnemy.controlMax + " | Lv " + activeEnemy.level + " | Atk " + activeEnemy.attack + " | Def " + activeEnemy.defense
     : "0";
+  updateMultiBattleDisplay();
+  updateBattleTargets();
+  renderKyleRematchStatus();
 }
 
 function setBattleButtons(disabled) {
@@ -155,24 +345,33 @@ function setBattleButtons(disabled) {
     document.querySelector("#soul-spell-action").disabled = true;
   }
   updateBattleActions();
+  updateBattleTargets();
 }
 
 function updateBattleActions() {
   const hasStrengthen = playerState.upgrades.strengthen > 0;
+  const actionsDisabled = battleBusy || targetPickerOpen;
   document.querySelector("#attack-action").textContent = playerState.magic ? "Magic" : "Attack";
   document.querySelector("#attack-action").setAttribute("aria-expanded", String(playerState.magic && magicMenuOpen));
-  document.querySelector("#light-spell-action").classList.toggle("hidden", !playerState.magic || !magicMenuOpen);
-  document.querySelector("#soul-spell-action").classList.toggle("hidden", !playerState.magic || !magicMenuOpen);
+  const starfallUnlocked = daggerTestMode.starfallUnlocked && playerState.magic;
+  document.querySelector("#light-spell-action").classList.toggle("hidden", !playerState.magic || !magicMenuOpen || starfallUnlocked);
+  document.querySelector("#soul-spell-action").classList.toggle("hidden", !playerState.magic || !magicMenuOpen || starfallUnlocked);
+  document.querySelector("#starfall-action").classList.toggle("hidden", !starfallUnlocked || !magicMenuOpen);
   document.querySelector("#heal-now-action").classList.toggle("hidden", !hasStrengthen || !strengthenMenuOpen);
   document.querySelector("#strengthen-attack-action").classList.toggle("hidden", !hasStrengthen || !strengthenMenuOpen);
   document.querySelector("#strengthen-defense-action").classList.toggle("hidden", !hasStrengthen || !strengthenMenuOpen);
-  document.querySelector("#attack-action").disabled = battleBusy || !playerState.hasStaff;
-  document.querySelector("#light-spell-action").disabled = battleBusy || !playerState.hasStaff || !playerState.magic;
+  document.querySelector("#attack-action").disabled = actionsDisabled || !playerState.hasStaff;
+  document.querySelector("#light-spell-action").disabled = actionsDisabled || !playerState.hasStaff || !playerState.magic;
+  document.querySelector("#starfall-action").disabled = actionsDisabled || !playerState.hasStaff || !starfallUnlocked;
   const soulButton = document.querySelector("#soul-spell-action");
-  soulButton.disabled = battleBusy || !playerState.hasStaff || !playerState.magic || soulSpellUsed;
-  soulButton.classList.toggle("spell-used", soulSpellUsed);
-  soulButton.setAttribute("aria-label", soulSpellUsed ? "Soul Spell, already used this battle" : "Soul Spell");
-  ["#heal-action", "#heal-now-action", "#strengthen-attack-action", "#strengthen-defense-action"].forEach((id) => { document.querySelector(id).disabled = battleBusy; });
+  const soulUsesLeft = Math.max(0, (playerState.upgrades.soulSpell3 ? 2 : 1) - soulSpellUsesThisBattle);
+  soulButton.disabled = actionsDisabled || !playerState.hasStaff || !playerState.magic || soulUsesLeft === 0;
+  soulButton.classList.toggle("spell-used", soulUsesLeft === 0);
+  soulButton.setAttribute("aria-label", soulUsesLeft === 0 ? "Soul Spell, no uses left this battle"
+    : "Soul Spell, " + soulUsesLeft + " use" + (soulUsesLeft === 1 ? "" : "s") + " left");
+  ["#heal-action", "#heal-now-action", "#strengthen-attack-action", "#strengthen-defense-action"].forEach(id => {
+    document.querySelector(id).disabled = actionsDisabled;
+  });
 }
 function playBattleEffect(name) {
   const stage = document.querySelector(".battle-stage");
@@ -182,54 +381,84 @@ function playBattleEffect(name) {
 }
 
 function enemyTurn() {
-  if (currentScreen !== "battle" || !activeEnemy || activeEnemy.restored) return;
-  if (enemyStunTurns > 0) {
-    enemyStunTurns -= 1;
-    battleDefending = false;
-    document.querySelector("#battle-message").textContent += " The enemy is stunned and cannot attack.";
-    setBattleButtons(false);
-    return;
+  if (kyleRematch) { kyleRematchEnemyTurn(); return; }
+  if (currentScreen !== "battle") return;
+  if (!livingBattleEnemies().length) { finishRestoration(false); return; }
+  enemyPhaseInProgress = true;
+  const messages = [];
+  for (const attacker of livingBattleEnemies()) {
+    if (attacker.restored || attacker.control <= 0) continue;
+    if (attacker.stunTurns > 0) {
+      attacker.stunTurns -= 1;
+      messages.push((attacker.battleLabel || "Enemy") + " is stunned and cannot attack.");
+      continue;
+    }
+    if (playerState.upgrades.venom && Math.random() < 0.05) applyPoison(attacker, "Venom");
+    if (playerState.upgrades.dodge && Math.random() < 0.07) {
+      messages.push("You dodge " + (attacker.battleLabel || "the enemy") + "'s attack!");
+      attacker.chasing = false; attacker.route = []; attacker.routeUntil = 0; attacker.movingUntil = 0;
+      continue;
+    }
+    const critical = rollCriticalHit();
+    const effectiveDefense = Math.round(playerState.defense * (1 + battleDefenseBoost));
+    const baseDamage = Math.max(1, attacker.attack - effectiveDefense);
+    const guardedCritical = critical && !(battleDefending && playerState.strongDefend);
+    const incomingDamage = guardedCritical ? baseDamage * 2 : baseDamage;
+    let damage = battleDefending && !guardedCritical ? Math.max(1, Math.round(incomingDamage / 2)) : incomingDamage;
+    let reflectedDamage = 0;
+    if (battleDefending && playerState.upgrades.reflect && Math.random() < 0.20) {
+      damage = 0; reflectedDamage = Math.max(1, Math.round(incomingDamage * 0.40));
+    }
+    if (battleDefending && defendPlusBlockNext) { damage = 0; defendPlusBlockNext = false; }
+    const thornsDamage = playerState.thorns ? Math.max(1, Math.round(attacker.attack / 4)) : 0;
+    playerState.health = Math.max(0, playerState.health - damage);
+    attacker.control = Math.max(0, attacker.control - thornsDamage - reflectedDamage);
+    messages.push((attacker.battleLabel || "The enemy") + " strikes for " + damage + " damage."
+      + (guardedCritical ? " Critical hit!" : "")
+      + (thornsDamage + reflectedDamage ? " Your defenses reflect " + (thornsDamage + reflectedDamage) + " Control." : ""));
+    if (playerState.health === 0) {
+      if (extraLifeActive) {
+        extraLifeActive = false; playerState.health = playerState.maxHealth;
+        if (playerState.upgrades.venom) applyPoison(attacker, "Extra Life venom");
+        messages.push("Extra Life brings you back at full health!");
+      } else {
+        enemyPhaseInProgress = false; battleDefending = false;
+        document.querySelector("#battle-message").textContent += " " + messages.join(" ");
+        tickBattlePoison(); updateBattleStats();
+        if (battleEnemies.some(enemy => !enemy.restored && enemy.control <= 0)) finishRestoration(false);
+        showLoseScreen(); return;
+      }
+    }
   }
-  if (playerState.upgrades.dodge && Math.random() < 0.07) {
-    battleDefending = false;
-    document.querySelector("#battle-message").textContent += " You dodge the enemy attack!";
-    setBattleButtons(false);
-    return;
-  }
-  const critical = rollCriticalHit();
-  const effectiveDefense = Math.round(playerState.defense * (1 + battleDefenseBoost));
-  const baseDamage = Math.max(1, activeEnemy.attack - effectiveDefense);
-  const guardedCritical = critical && !(battleDefending && playerState.strongDefend);
-  const incomingDamage = guardedCritical ? baseDamage * 2 : baseDamage;
-  const damage = battleDefending && !guardedCritical ? Math.max(1, Math.round(incomingDamage / 2)) : incomingDamage;
-  const thornsDamage = playerState.thorns ? Math.max(1, Math.round(activeEnemy.attack / 4)) : 0;
-  battleDefending = false;
-  playerState.health = Math.max(0, playerState.health - damage);
-  if (thornsDamage && activeEnemy) {
-    activeEnemy.control = Math.max(0, activeEnemy.control - thornsDamage);
-  }
-  updateBattleStats();
-
-  if (activeEnemy?.control === 0) {
-    document.querySelector("#battle-message").textContent += ` Thorns reflect ${thornsDamage} control damage.`;
-    finishRestoration();
-    return;
-  }
-
-  if (playerState.health === 0) {
-    showLoseScreen();
-    return;
-  }
-
-  const criticalText = critical && playerState.strongDefend && damage === baseDamage
-    ? " Your stronger guard cancels the critical hit."
-    : "";
-  const thornsText = thornsDamage ? ` Thorns reflect ${thornsDamage} control damage.` : "";
-  document.querySelector("#battle-message").textContent += guardedCritical
-    ? ` Critical hit! The cube strikes back for ${damage} damage.`
-    : ` The cube strikes back for ${damage} damage.`;
-  document.querySelector("#battle-message").textContent += criticalText + thornsText;
+  battleDefending = false; enemyPhaseInProgress = false;
+  document.querySelector("#battle-message").textContent += " " + messages.join(" ");
+  tickBattlePoison(); updateBattleStats();
+  if (battleEnemies.some(enemy => !enemy.restored && enemy.control <= 0)) { finishRestoration(false); return; }
   setBattleButtons(false);
+}
+
+function applyPoison(enemy, source) {
+  if (!enemy || enemy.restored || enemy.control <= 0) return;
+  if (!Array.isArray(enemy.poisonStacks)) enemy.poisonStacks = [];
+  const initialControl = enemy.control;
+  enemy.poisonStacks.push({ initialControl, dealt: 0, cap: Math.floor(initialControl * 2 / 3) });
+  document.querySelector("#battle-message").textContent += ` ${source} poisons the enemy.`;
+}
+
+function tickPoison(target = activeEnemy) {
+  if (!playerState.upgrades.poison || !target?.poisonStacks?.length || target.restored) return;
+  let damageTotal = 0;
+  target.poisonStacks = target.poisonStacks.filter(stack => {
+    const remaining = Math.max(0, stack.cap - stack.dealt);
+    const damage = Math.min(remaining, Math.max(1, Math.floor(stack.initialControl * 0.10)), target.control);
+    if (damage > 0) { target.control -= damage; stack.dealt += damage; damageTotal += damage; }
+    return stack.dealt < stack.cap && target.control > 0;
+  });
+  if (damageTotal) document.querySelector("#battle-message").textContent += " " + (target.battleLabel || "Enemy") + " poison deals " + damageTotal + " Control damage.";
+}
+
+function tickBattlePoison() {
+  livingBattleEnemies().forEach(enemy => tickPoison(enemy));
 }
 
 function queueEnemyTurn() {
@@ -241,6 +470,7 @@ function rollCriticalHit() {
 }
 
 function showLoseScreen() {
+  cleanupKyleRematch('lose');
   clearSkillChecks();
   clearAttackTiming();
   window.clearTimeout(battleTimer);
@@ -273,49 +503,47 @@ function attackAction() {
   if (battleBusy || !activeEnemy) return;
   if (!playerState.hasStaff) { document.querySelector("#battle-message").textContent = "You need the Pristine Staff to attack."; return; }
   if (playerState.magic) { magicMenuOpen = !magicMenuOpen; updateBattleActions(); return; }
-  performPlayerAttack({ name: "Attack", verb: "Your radiant slash", attackPower: playerState.restorePower, extraHeal: 0, canDouble: true });
+  requestTargetedAction({ name: "Attack", verb: "Your radiant slash", attackPower: playerState.restorePower, extraHeal: 0, canDouble: true });
 }
 function lightSpellAction() {
   if (battleBusy || !activeEnemy || !playerState.magic || !playerState.hasStaff) return;
-  magicMenuOpen = false;
-  updateBattleActions();
-  performPlayerAttack({
-    name: "Light Spell",
-    verb: "Your light spell",
-    attackPower: currentAttackPower() + 2 + playerState.lightSpellBonus,
-    extraHeal: 0
-  });
+  magicMenuOpen = false; updateBattleActions();
+  requestTargetedAction({ name: "Light Spell", verb: "Your light spell",
+    attackPower: currentAttackPower() + 2 + playerState.lightSpellBonus, extraHeal: 0 });
 }
-
+function starfallAction() {
+  if (battleBusy || !activeEnemy || !playerState.magic || !playerState.hasStaff || !daggerTestMode.starfallUnlocked) return;
+  magicMenuOpen = false; updateBattleActions();
+  const stunTurns = playerState.soulSpellStunBonus ? 2 : 1;
+  requestTargetedAction({ name: "Starfall Vengence", verb: "Starfall Vengence",
+    fixedDamage: playerState.lightSpellBonus ? 55 : 50, stunTurns, areaAttack: true, starfall: true });
+}
 function soulSpellAction() {
-  if (battleBusy || !activeEnemy || soulSpellUsed || !playerState.magic || !playerState.hasStaff) return;
-  soulSpellUsed = true;
-  enemyStunTurns = 2 + playerState.soulSpellStunBonus;
-  magicMenuOpen = false;
-  updateBattleActions();
-  performPlayerAttack({
-    name: "Soul Spell",
-    verb: "Your soul spell",
-    fixedDamage: 2 + playerState.soulSpellBonus,
-    extraHeal: 0,
-    stunTurns: enemyStunTurns
-  });
+  const maxUses = playerState.upgrades.soulSpell3 ? 2 : 1;
+  if (battleBusy || !activeEnemy || soulSpellUsesThisBattle >= maxUses || !playerState.magic || !playerState.hasStaff) return;
+  soulSpellUsesThisBattle += 1; soulSpellUsed = soulSpellUsesThisBattle >= maxUses;
+  const stunTurns = 2 + playerState.soulSpellStunBonus;
+  magicMenuOpen = false; updateBattleActions();
+  requestTargetedAction({ name: "Soul Spell", verb: "Your soul spell",
+    fixedDamage: 2 + playerState.soulSpellBonus, extraHeal: 0, stunTurns });
 }
 
 function performPlayerAttack(action) {
   if (currentScreen !== "battle" || !activeEnemy || activeEnemy.restored || battleBusy) return;
   setBattleButtons(true); playBattleEffect("attack-effect");
   const baseAttack = action.fixedDamage ?? Math.round(action.attackPower * (1 + battleAttackBoost));
-  const critical = action.fixedDamage === undefined && rollCriticalHit();
+  const critical = rematchCriticalHit(activeEnemy, action.fixedDamage === undefined && rollCriticalHit());
   const oneStrike = action.fixedDamage === undefined ? damageAfterEnemyDefense(critical ? baseAttack * 2 : baseAttack, activeEnemy.defense) : action.fixedDamage;
-  const doubleStrike = action.canDouble && playerState.doubleAttack && Math.random() < 0.15;
+  const doubleStrike = action.canDouble && playerState.doubleAttack && !playerState.upgrades.flurry && Math.random() < 0.15;
   const hitCount = doubleStrike ? 2 : 1;
   const power = oneStrike * hitCount;
   document.querySelector("#battle-message").textContent = "Your attack is ready.";
-  if (action.stunTurns) document.querySelector("#battle-message").textContent += ` Stunned for ${action.stunTurns} turns.`;
   updateBattleStats();
   const startedAt = performance.now();
-  pendingAttack = { enemy: activeEnemy, power, extraHeal: action.extraHeal, hitCount, critical, doubleStrike, verb: action.verb, startedAt, deadline: startedAt + attackTimingDuration };
+  pendingAttack = { enemy: activeEnemy, power, extraHeal: action.extraHeal ?? 0, hitCount, critical, doubleStrike, canDouble: !!action.canDouble, verb: action.verb,
+    flurryEligible: action.name === "Attack" || action.name === "Light Spell",
+    physical: action.name === "Attack",
+    stunTurns: action.stunTurns || 0, areaAttack: !!action.areaAttack, starfall: !!action.starfall, startedAt, deadline: startedAt + attackTimingDuration };
   const timing = document.querySelector("#attack-timing"); timing.classList.remove("timing-open"); void timing.offsetWidth; timing.classList.add("timing-open");
   document.querySelector("#attack-boost").disabled = false; attackTimingTimer = window.setTimeout(resolvePlayerAttack, attackTimingDuration);
 }
@@ -337,29 +565,64 @@ function clearAttackTiming() {
 
 function resolvePlayerAttack(bonus = 0) {
   if (!pendingAttack) return;
-  const { enemy, power: basePower, extraHeal, hitCount, critical, doubleStrike, verb } = pendingAttack;
+  const { enemy, power: basePower, extraHeal, hitCount, critical, doubleStrike: pendingDoubleStrike, canDouble, flurryEligible, physical, verb, stunTurns, areaAttack, starfall } = pendingAttack;
   clearAttackTiming();
   if (currentScreen !== "battle" || enemy !== activeEnemy || enemy.restored) return;
-  const power = Math.round(basePower * (1 + bonus));
-  enemy.control = Math.max(0, enemy.control - power);
-  const timingText = bonus === 0.25 ? "Perfect! +25%. " : bonus === 0.2 ? "Center hit! +20%. " : "";
-  document.querySelector("#battle-message").textContent = `${timingText}${critical ? "Critical hit! " : ""}${verb} reduces Control by ${power}.${doubleStrike ? " Double attack!" : ""}`;
+  const flurry = playerState.upgrades.flurry && flurryEligible && bonus === 0.25;
+  const doubleStrike = canDouble && playerState.upgrades.flurry && playerState.doubleAttack
+    ? Math.random() < (flurry ? 0.075 : 0.15) : pendingDoubleStrike;
+  let power = Math.round(basePower * (1 + bonus));
+  let effectiveHitCount = hitCount;
+  if (flurry) {
+    const spellAttack = Math.round((currentAttackPower() + 2 + playerState.lightSpellBonus) * (1 + battleAttackBoost));
+    const lightSpellHit = damageAfterEnemyDefense(critical ? spellAttack * 2 : spellAttack, enemy.defense);
+    effectiveHitCount = doubleStrike ? 6 : 4;
+    power = Math.max(1, lightSpellHit - 3) * effectiveHitCount;
+  } else if (doubleStrike && !pendingDoubleStrike) {
+    power *= 2;
+    effectiveHitCount = 2;
+  }
+  const damageTargets = areaAttack ? livingBattleEnemies() : [enemy];
+  damageTargets.forEach(target => { target.control = Math.max(0, target.control - power); });
+  const stunnedEnemies = [];
+  if (starfall && bonus === 0.25 && damageTargets.length) {
+    const first = damageTargets[Math.floor(Math.random() * damageTargets.length)];
+    if (applyBattleStun(first, stunTurns)) stunnedEnemies.push(first);
+    damageTargets.forEach(target => {
+      if (target === first) return;
+      if (Math.random() < 0.20 && applyBattleStun(target, stunTurns)) stunnedEnemies.push(target);
+    });
+  } else if (stunTurns > 0) {
+    if (applyBattleStun(enemy, stunTurns)) stunnedEnemies.push(enemy);
+  }
+  const timingText = bonus === 0.25 ? (flurry ? "Perfect! " : "Perfect! +25%. ") : bonus === 0.2 ? "Center hit! +20%. " : "";
+  const stunText = stunnedEnemies.length ? " Stuns " + stunnedEnemies.map(target => target.battleLabel || target.name).join(", ") + " for " + stunTurns + " turn" + (stunTurns === 1 ? "." : "s.") : "";
+  const damageText = areaAttack
+    ? verb + " hits all " + damageTargets.length + " enemies for " + power + " Control each."
+    : (flurry ? "Flurry (" + effectiveHitCount + " hits)" : verb) + " reduces Control by " + power + ".";
+  document.querySelector("#battle-message").textContent = timingText + (critical ? "Critical hit! " : "") + damageText + stunText + (doubleStrike ? " Double attack!" : "");
+  if (!rematchAttackRetaliation(damageTargets, effectiveHitCount, physical && !flurry, critical)) return;
+  updateBattleStats();
+  if (playerState.upgrades.poison && playerState.lifeSteal) {
+    for (let hit = 0; hit < effectiveHitCount; hit += 1) if (Math.random() < 0.05) applyPoison(enemy, "Life Steal");
+  }
   const lifeStealHeal = playerState.lifeSteal ? Math.max(1, Math.round(power / 2)) : 0;
-  const finishAttack = (bonus) => completePlayerAttack(enemy, lifeStealHeal + Math.ceil(lifeStealHeal * bonus) + extraHeal, hitCount);
-  if (playerState.lifeSteal) startSkillChecks('lifeSteal', skillCheckSettings.lifeStealCount, finishAttack);
+  const finishAttack = healBonus => completePlayerAttack(enemy, lifeStealHeal + Math.ceil(lifeStealHeal * healBonus) + extraHeal, effectiveHitCount);
+  if (playerState.lifeSteal) startSkillChecks("lifeSteal", skillCheckSettings.lifeStealCount, finishAttack);
   else finishAttack(0);
 }
 
 function completePlayerAttack(enemy, totalHeal, hitCount) {
   if (currentScreen !== 'battle' || activeEnemy !== enemy || enemy.restored) return;
+  lastPlayerAction = "attack";
   if (totalHeal) { playerState.health = Math.min(playerState.maxHealth, playerState.health + totalHeal); document.querySelector("#battle-message").textContent += ` You restore ${totalHeal} health.`; }
   applyAttackMilestones(hitCount); updateBattleStats();
-  if (activeEnemy.control === 0) { finishRestoration(); return; }
+  if (battleEnemies.some(enemy => !enemy.restored && enemy.control <= 0)) { finishRestoration(true); return; }
   queueEnemyTurn();
 }
 function applyAttackMilestones(hitCount) {
-  if (playerState.wither) { witherAttackCount += hitCount; while (witherAttackCount >= 5) { witherAttackCount -= 5; const witherRate = activeEnemy.kind === "boss" ? 0.05 : 0.15; const damage = Math.round(activeEnemy.controlMax * witherRate); activeEnemy.control = Math.max(0, activeEnemy.control - damage); document.querySelector("#battle-message").textContent += ` Wither removes ${damage} Control.`; } }
-  if (playerState.healOverTime) { healOverTimeAttackCount += hitCount; while (healOverTimeAttackCount >= 10) { healOverTimeAttackCount -= 10; const heal = Math.round((playerState.maxHealth - playerState.health) * 0.2); if (heal > 0) { playerState.health = Math.min(playerState.maxHealth, playerState.health + heal); document.querySelector("#battle-message").textContent += ` Heal Over Time restores ${heal} health.`; } } }
+  if (playerState.wither) { witherAttackCount += hitCount; while (witherAttackCount >= 5) { witherAttackCount -= 5; const witherRate = activeEnemy.kind === "boss" ? 0.05 : 0.15; const damage = Math.round(activeEnemy.controlMax * witherRate); activeEnemy.control = Math.max(0, activeEnemy.control - damage); document.querySelector("#battle-message").textContent += ` Wither removes ${damage} Control.`; if (playerState.upgrades.poison && Math.random() < 0.25) applyPoison(activeEnemy, "Wither"); } }
+  if (playerState.healOverTime) { healOverTimeAttackCount += hitCount; while (healOverTimeAttackCount >= 10) { healOverTimeAttackCount -= 10; const baseHeal = Math.round((playerState.maxHealth - playerState.health) * 0.2); const bonusHeal = playerState.upgrades.healOverTime2 ? healOverTimeBonus + 5 : 0; const healed = Math.min(baseHeal + bonusHeal, playerState.maxHealth - playerState.health); if (healed > 0) { playerState.health += healed; document.querySelector("#battle-message").textContent += ` Heal Over Time restores ${healed} health.`; } if (playerState.upgrades.healOverTime2) healOverTimeBonus += 5; } }
 }
 function currentAttackPower() {
   return playerState.magic ? playerState.restorePower + 1 : playerState.restorePower;
@@ -375,14 +638,29 @@ function defendAction() {
   if (daggerTestMode.enabled) {
     battleDefending = false;
     playBattleEffect("defend-effect");
-    activeEnemy.control = 0;
+    battleEnemies.forEach(enemy => { if (!enemy.restored) enemy.control = 0; });
     updateBattleStats();
     finishRestoration();
     return;
   }
+  const previousAction = lastPlayerAction;
   battleDefending = true;
+  if (playerState.upgrades.defendPlus && !defendPlusTriggered) {
+    const chance = Math.random() < 0.30;
+    if (chance && previousAction === "attack") {
+      defendPlusTriggered = true;
+      defendPlusBlockNext = true;
+      document.querySelector("#battle-message").textContent = "Defend+ activates! The next enemy attack deals no damage.";
+    } else if (chance && previousAction === "heal") {
+      defendPlusTriggered = true;
+      extraLifeActive = true;
+      if (playerState.upgrades.venom && Math.random() < 0.30) applyPoison(activeEnemy, "Defend+ venom");
+      document.querySelector("#battle-message").textContent = "Defend+ activates! Extra Life will restore you to full health if you fall.";
+    }
+  }
+  lastPlayerAction = "defend";
   playBattleEffect("defend-effect");
-  document.querySelector("#battle-message").textContent = playerState.strongDefend
+  if (!document.querySelector("#battle-message").textContent.startsWith("Defend+")) document.querySelector("#battle-message").textContent = playerState.strongDefend
     ? "A stronger protective light surrounds you. Enemy critical hits are canceled while defending."
     : "A protective light surrounds you. Your next hit is reduced.";
   queueEnemyTurn();
@@ -396,12 +674,14 @@ function healAction() {
 function useHeal() {
   if (currentScreen !== 'battle' || battleBusy || !activeEnemy || bossDefeated(activeEnemy)) return;
   setBattleButtons(true); playBattleEffect("heal-effect");
+  healOverTimeBonus = 0;
   const enemy = activeEnemy;
   const finishHeal = (bonus) => {
     if (currentScreen !== 'battle' || activeEnemy !== enemy || enemy.restored) return;
     const amount = Math.round(playerState.healAmount * (1 + bonus));
     const restored = Math.min(amount, playerState.maxHealth - playerState.health);
     playerState.health += restored;
+    lastPlayerAction = "heal";
     document.querySelector('#battle-message').textContent = restored ? `Warm light restores ${restored} health.` : 'Your health is already full.';
     updateBattleStats();
     queueEnemyTurn();
@@ -411,26 +691,49 @@ function useHeal() {
 }
 function strengthenAction(stat) {
   if (battleBusy || playerState.health <= 1) return;
-  setBattleButtons(true); const sacrifice = Math.ceil(playerState.health / 2); playerState.health = Math.max(1, playerState.health - sacrifice);
-  if (stat === "attack") battleAttackBoost += 0.15; else battleDefenseBoost += 0.15;
+  setBattleButtons(true); const sacrifice = Math.ceil(playerState.health * (playerState.upgrades.strengthen2 ? 0.45 : 0.5)); playerState.health = Math.max(1, playerState.health - sacrifice);
+  if (stat === "attack") battleAttackBoost += playerState.upgrades.strengthen2 ? 0.30 : 0.15; else battleDefenseBoost += playerState.upgrades.strengthen2 ? 0.30 : 0.15;
   strengthenMenuOpen = false; playBattleEffect("defend-effect");
-  document.querySelector("#battle-message").textContent = `Strengthen sacrifices ${sacrifice} health. ${stat === "attack" ? "Attack" : "Defense"} is boosted by 15% for this battle.`;
+  lastPlayerAction = "strengthen";
+  document.querySelector("#battle-message").textContent = `Strengthen sacrifices ${sacrifice} health. ${stat === "attack" ? "Attack" : "Defense"} is boosted by ${playerState.upgrades.strengthen2 ? 30 : 15}% for this battle.`;
   updateBattleStats(); queueEnemyTurn();
 }
-function finishRestoration() {
-  if (!activeEnemy || bossDefeated(activeEnemy)) return;
-  const restoredEnemy = activeEnemy;
-  clearAttackTiming();
-  clearSkillChecks();
-  window.clearTimeout(battleTimer);
-  const reward = restoredEnemy.kind !== "boss" && restoredEnemy.visual === "flying" ? 10 : config.restoreReward;
-  playerState.divinePoints += reward;
-  const { area, remainingEnemies, areaCleared } = restoreMapEnemy(activeEnemy, currentAreaId);
-  document.querySelector("#battle-enemy").classList.add("restored");
-  document.querySelector("#battle-message").textContent = `RESTORED! You earned ${reward} Divine Points.`;
-  updateHud();
-
+function finishRestoration(advanceEnemyTurn = false) {
+  if (kyleRematch) { finishKyleRematch(advanceEnemyTurn); return; }
+  const defeated = battleEnemies.filter(enemy => !enemy.restored && enemy.control <= 0);
+  if (!defeated.length) return;
+  clearAttackTiming(); clearSkillChecks(); window.clearTimeout(battleTimer);
+  let totalReward = 0;
+  let finalResult = null;
+  defeated.forEach(restoredEnemy => {
+    if (restoredEnemy.id === "kyle-boss") awardSaveSticker("kyle-defeated");
+    if (restoredEnemy.kind === "boss" && playerState.health === 1) awardSaveSticker("i-didnt-hear-no-bell");
+    const mountainCreature = azureMountainFloors.includes(currentAreaId) && restoredEnemy.kind !== "boss";
+    const reward = mountainCreature ? 0 : restoredEnemy.kind !== "boss" && restoredEnemy.visual === "flying" ? 10 : config.restoreReward;
+    totalReward += reward; playerState.divinePoints += reward;
+    finalResult = restoreMapEnemy(restoredEnemy, currentAreaId);
+  });
+  const restoredEnemy = defeated[defeated.length - 1];
+  const { area, remainingEnemies, areaCleared } = finalResult;
+  checkFullRestorationSticker(); saveProgress(true);
+  const survivors = livingBattleEnemies();
+  document.querySelector("#battle-enemy").classList.add("restored"); updateHud();
   window.clearTimeout(restorationTimer);
+  if (survivors.length) {
+    if (!activeEnemy || activeEnemy.restored || activeEnemy.control <= 0) activeEnemy = survivors[0];
+    updateBattleEnemyDisplay(); updateBattleStats();
+    const howMany = defeated.length;
+    document.querySelector("#battle-message").textContent = "RESTORED! " + howMany + " " + (howMany === 1 ? "enemy" : "enemies")
+      + (totalReward ? ". You earned " + totalReward + " Divine Points." : ". These mountain creatures did not drop Divine Points.")
+      + " " + survivors.length + " " + (survivors.length === 1 ? "enemy remains." : "enemies remain.");
+    if (advanceEnemyTurn) queueEnemyTurn(); else setBattleButtons(false);
+    return;
+  }
+  activeEnemy = restoredEnemy; updateBattleEnemyDisplay();
+  document.querySelector("#battle-message").textContent = totalReward
+    ? "RESTORED! You earned " + totalReward + " Divine Points."
+    : "RESTORED! These mountain creatures did not drop Divine Points.";
+  updateBattleStats();
   restorationTimer = window.setTimeout(() => {
     restorationTimer = null;
     if (currentScreen !== "battle" || activeEnemy !== restoredEnemy) return;
@@ -438,37 +741,50 @@ function finishRestoration() {
     setBattleButtons(false);
     if (restoredEnemy.id === "kyle-boss") {
       document.querySelector("#credits-message").textContent = restoredEnemyAreas.size === 2
-        ? "I think you missed a spot!"
-        : "Thank you for playing Split Path.";
-      showScreen("credits");
-      return;
+        ? "I think you missed a spot!" : "Thank you for playing Split Path.";
+      showScreen("credits"); return;
     }
-    showScreen("upgrades");
-    updateUpgradeButtons();
+    showScreen("upgrades"); updateUpgradeButtons();
     document.querySelector("#upgrade-message").textContent = restoredEnemy.regionBoss
-      ? `${restoredEnemy.name} is free. Its restored inhabitants now roam ${areas[restoredEnemy.regionBoss].name}.`
-      : restoredEnemy.kind === "boss"
-      ? "Kyle has been defeated. The Controlled Palace is free."
+      ? restoredEnemy.name + " is free. Its restored inhabitants now roam " + areas[restoredEnemy.regionBoss].name + "."
+      : restoredEnemy.kind === "boss" ? "Kyle has been defeated. The Controlled Palace is free."
       : areaCleared
-      ? regionalBossStates[currentAreaId]?.defeated
-        ? `${area.name} is cleared. Its restored inhabitants are free.`
-        : regionalBossDefinitions[currentAreaId]?.encounterArea
-        ? `${area.name}: all ordinary enemies are restored. Its guardian awaits on ${areas[regionalBossDefinitions[currentAreaId].encounterArea].name}.`
-        : `${area.name}: all ordinary enemies are restored. Its guardian has appeared.`
-      : `${area.name}: ${remainingEnemies} controlled creatures remain.`;
+        ? regionalBossStates[currentAreaId]?.defeated
+          ? area.name + " is cleared. Its restored inhabitants are free."
+          : regionalBossDefinitions[currentAreaId]?.encounterArea
+            ? area.name + ": all ordinary enemies are restored. Its guardian awaits on " + areas[regionalBossDefinitions[currentAreaId].encounterArea].name + "."
+            : area.name + ": all ordinary enemies are restored. Its guardian has appeared."
+        : area.name + ": " + remainingEnemies + " controlled creatures remain.";
   }, 900);
+}
+
+function checkFullRestorationSticker() {
+  const restoredCount = Object.values(areas).flatMap(area => area.enemies).filter(enemy =>
+    enemy.restored && !enemy.permanentResident
+      && ['sylvan', 'azureApex', 'controlledPlains'].includes(enemy.originArea)
+      && enemy.kind !== 'boss').length;
+  if (restoredCount >= 106 && Object.values(regionalBossStates).every(boss => boss.defeated)) {
+    awardSaveSticker('full-restoration');
+  }
 }
 
 function buyUpgrade(type) {
   const upgrade = upgradeDefinitions[type]; if (!upgrade) return;
   if (playerState.upgrades[type]) { document.querySelector("#upgrade-message").textContent = "That path step is already chosen."; return; }
   if (upgrade.requires && !playerState.upgrades[upgrade.requires]) { document.querySelector("#upgrade-message").textContent = "Choose the earlier step on that path first."; return; }
-  if (upgrade.requiresAny && !upgrade.requiresAny.some((id) => playerState.upgrades[id])) { document.querySelector("#upgrade-message").textContent = "Choose Greater Defense or Thorns first."; return; }
+  if (upgrade.requiresAll && !upgrade.requiresAll.every((id) => playerState.upgrades[id])) { document.querySelector("#upgrade-message").textContent = "Choose all required upgrades first."; return; }
+  if (upgrade.requiresAny && !upgrade.requiresAny.some((id) => playerState.upgrades[id])) { document.querySelector("#upgrade-message").textContent = "Choose one of the connected earlier upgrades first."; return; }
   if (upgrade.conflictsWith && playerState.upgrades[upgrade.conflictsWith]) { document.querySelector("#upgrade-message").textContent = "That branch is locked because you chose the other path."; return; }
   const choicesUsed = upgrade.choiceGroup ? Object.keys(upgradeDefinitions).filter((id) => upgradeDefinitions[id].choiceGroup === upgrade.choiceGroup && playerState.upgrades[id]).length : 0;
   if (upgrade.choiceGroup && choicesUsed >= upgrade.choiceLimit) { document.querySelector("#upgrade-message").textContent = "You can choose only two upgrades from this branch."; return; }
   if (playerState.divinePoints < upgrade.cost) { document.querySelector("#upgrade-message").textContent = `You need ${upgrade.cost} Divine Points.`; return; }
   playerState.divinePoints -= upgrade.cost; playerState.upgrades[type] = 1;
+  if (upgrade.attackBonus) playerState.restorePower += upgrade.attackBonus;
+  if (upgrade.healthBonus) {
+    playerState.maxHealth += upgrade.healthBonus;
+    playerState.health = Math.min(playerState.maxHealth, playerState.health + upgrade.healthBonus);
+  }
+  if (upgrade.defenseBonus) playerState.defense += upgrade.defenseBonus;
   if (["wither", "strengthen", "healOverTime"].includes(type)) {
     playerState.maxHealth += 3;
     playerState.health = Math.min(playerState.maxHealth, playerState.health + 3);
@@ -491,12 +807,13 @@ function buyUpgrade(type) {
   if (type === "strengthen") { document.querySelector("#upgrade-message").textContent = "Strengthen learned. Health rises by 3; Heal now opens battle boosts."; }
   if (type === "healOverTime") { playerState.healOverTime = true; document.querySelector("#upgrade-message").textContent = "Heal Over Time learned. Health rises by 3."; }
   if (type === "dodge") { playerState.defense += 3; document.querySelector("#upgrade-message").textContent = "Dodge learned: Defense rises by 3; 7% chance to avoid attacks."; }
+  if (upgrade.tier >= 4) document.querySelector("#upgrade-message").textContent = `${type.replace(/[A-Z]/g, letter => ` ${letter.toLowerCase()}`).replace(/^./, letter => letter.toUpperCase())} learned.`;
   updateUpgradeButtons();
+  saveProgress();
 }
 function initializeDivineTree() {
   const tree = document.querySelector(".divine-tree");
   const buttons = new Map([...tree.querySelectorAll("[data-upgrade]")].map(button => [button.dataset.upgrade, button]));
-  const base = tree.querySelector(".node-base");
   for (const button of buttons.values()) {
     const positionTooltip = () => {
       const bounds = button.getBoundingClientRect();
@@ -512,30 +829,82 @@ function initializeDivineTree() {
     return node;
   };
   const paths = element("divine-paths");
+  const tierOrder = {
+    damage: {
+      2: ["greaterDamage", "magic"],
+      3: ["critRate", "doubleAttack", "lightSpell2", "soulSpell2"],
+      4: ["flurry", "soulSpell3", "soulBomb"]
+    },
+    health: {
+      2: ["lifeSteal", "greaterHealth"],
+      3: ["wither", "higherHealth", "strengthen", "healOverTime"],
+      4: ["poison", "venom", "strengthen2", "healOverTime2"]
+    },
+    defense: {
+      2: ["greaterDefense", "thorns"],
+      3: ["dodge"],
+      4: ["defendPlus", "reflect"]
+    }
+  };
+  const groups = [];
   for (const path of ["damage", "health", "defense"]) {
     const group = element(`divine-path divine-path-${path}`);
-    const shared = element("upgrade-shared");
-    const branches = element("path-branches");
-    for (const [id, definition] of Object.entries(upgradeDefinitions)) {
-      if (definition.path !== path || definition.tier !== 2) continue;
-      const branch = element("upgrade-branch");
-      branch.dataset.parent = id;
-      const children = element("upgrade-children");
-      for (const [childId, child] of Object.entries(upgradeDefinitions)) {
-        if (child.requires === id) children.append(buttons.get(childId));
-      }
-      branch.append(children, element("upgrade-stem"), buttons.get(id));
-      branches.append(branch);
+    const connectors = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    connectors.classList.add("divine-connectors");
+    connectors.setAttribute("aria-hidden", "true");
+    group.append(connectors);
+    for (const tier of [4, 3, 2, 1]) {
+      const row = element(`divine-tier divine-tier-${tier}`);
+      const ids = tier === 1 ? [path] : tierOrder[path][tier];
+      row.style.gridTemplateColumns = `repeat(${ids.length}, minmax(0, 1fr))`;
+      ids.forEach(id => row.append(buttons.get(id)));
+      group.append(row);
     }
-    for (const [id, definition] of Object.entries(upgradeDefinitions)) {
-      if (definition.path === path && definition.requiresAny) shared.append(buttons.get(id));
-    }
-    group.append(shared, branches, element("upgrade-fork"), buttons.get(path));
+    groups.push(group);
     paths.append(group);
   }
-  const baseRow = element("divine-base");
-  baseRow.append(base);
-  tree.replaceChildren(paths, element("divine-base-stem"), baseRow);
+  tree.replaceChildren(paths);
+  const drawConnectors = () => {
+    for (const group of groups) {
+      const svg = group.querySelector(".divine-connectors");
+      const bounds = group.getBoundingClientRect();
+      svg.replaceChildren();
+      svg.setAttribute("viewBox", `0 0 ${bounds.width} ${bounds.height}`);
+      svg.setAttribute("width", bounds.width);
+      svg.setAttribute("height", bounds.height);
+      const nodes = new Map([...group.querySelectorAll("[data-upgrade]")].map(node => [node.dataset.upgrade, node]));
+      for (const [id, child] of nodes) {
+        const definition = upgradeDefinitions[id];
+        const parents = definition.requiresAll || (definition.requiresAny ? definition.requiresAny : definition.requires ? [definition.requires] : definition.tier === 2 ? [definition.path] : []);
+        for (const parentId of parents) {
+          const parent = nodes.get(parentId);
+          if (!parent) continue;
+          const childRect = child.getBoundingClientRect();
+          const parentRect = parent.getBoundingClientRect();
+          const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+          let x1 = childRect.left + childRect.width / 2;
+          let y1 = childRect.bottom;
+          let x2 = parentRect.left + parentRect.width / 2;
+          let y2 = parentRect.top;
+          if (childRect.top < parentRect.top && childRect.bottom > parentRect.top) {
+            if (childRect.left < parentRect.left) { x1 = childRect.right; x2 = parentRect.left; }
+            else { x1 = childRect.left; x2 = parentRect.right; }
+            y1 = childRect.top + childRect.height / 2;
+            y2 = parentRect.top + parentRect.height / 2;
+          }
+          line.setAttribute("x1", `${x1 - bounds.left}`);
+          line.setAttribute("y1", `${y1 - bounds.top}`);
+          line.setAttribute("x2", `${x2 - bounds.left}`);
+          line.setAttribute("y2", `${y2 - bounds.top}`);
+          line.classList.add("divine-connector-line");
+          svg.append(line);
+        }
+      }
+    }
+  };
+  requestAnimationFrame(drawConnectors);
+  new ResizeObserver(drawConnectors).observe(tree);
+  window.addEventListener("resize", drawConnectors);
 }
 
 function updateUpgradeButtons() {
@@ -544,25 +913,29 @@ function updateUpgradeButtons() {
     const purchased = playerState.upgrades[button.dataset.upgrade] > 0;
     const locked = upgrade?.requires && !playerState.upgrades[upgrade.requires];
     const requiresAnyLocked = upgrade?.requiresAny && !upgrade.requiresAny.some((id) => playerState.upgrades[id]);
+    const requiresAllLocked = upgrade?.requiresAll && !upgrade.requiresAll.every((id) => playerState.upgrades[id]);
     const branchLocked = upgrade?.conflictsWith && playerState.upgrades[upgrade.conflictsWith];
     const choicesUsed = upgrade?.choiceGroup ? Object.keys(upgradeDefinitions).filter((id) => upgradeDefinitions[id].choiceGroup === upgrade.choiceGroup && playerState.upgrades[id]).length : 0;
     const choiceLocked = upgrade?.choiceGroup && choicesUsed >= upgrade.choiceLimit && !purchased;
     button.classList.toggle("purchased", purchased);
-    button.classList.toggle("locked", !!locked || !!requiresAnyLocked || !!branchLocked || !!choiceLocked);
-    button.disabled = purchased || locked || requiresAnyLocked || branchLocked || choiceLocked;
+    button.classList.toggle("locked", !!locked || !!requiresAnyLocked || !!requiresAllLocked || !!branchLocked || !!choiceLocked);
+    button.disabled = purchased || locked || requiresAnyLocked || requiresAllLocked || branchLocked || choiceLocked;
   });
   updateHud();
 }
 function resetGame() {
+  cleanupKyleRematch('reset');
   clearSkillChecks();
   daggerTestMode.inspections = 0;
   daggerTestMode.enabled = false;
+  daggerTestMode.starfallUnlocked = false;
   window.clearTimeout(restorationTimer);
   restorationTimer = null;
   clearAttackTiming();
   window.clearTimeout(battleTimer);
   soulSpellUsed = false;
   enemyStunTurns = 0;
+  battleEnemies = []; pendingBattleAction = null; targetPickerOpen = false; enemyPhaseInProgress = false; autoSprint = false;
   battleBusy = false;
   Object.assign(playerState, {
     divinePoints: 0,
@@ -590,7 +963,9 @@ function resetGame() {
     greaterDefense: 0,
     thorns: 0,
     critRate: 0, doubleAttack: 0, lightSpell2: 0, soulSpell2: 0, wither: 0,
-    higherHealth: 0, strengthen: 0, healOverTime: 0, dodge: 0
+    higherHealth: 0, strengthen: 0, healOverTime: 0, dodge: 0,
+    flurry: 0, soulSpell3: 0, soulBomb: 0, poison: 0, venom: 0,
+    strengthen2: 0, healOverTime2: 0, defendPlus: 0, reflect: 0
   });
   resetMapState();
   document.querySelector("#attack-action").textContent = "Attack";
@@ -605,7 +980,7 @@ function gameLoop(time) {
   const delta = time - lastTime;
   lastTime = time;
 
-  if (currentScreen === "game" && delta < 80) {
+  if (currentScreen === "game" && delta < 80 && !document.querySelector('#save-confirm').open) {
     movePlayer();
     moveEnemies();
     updateCamera();
@@ -621,10 +996,42 @@ function gameLoop(time) {
   animationFrameId = requestAnimationFrame(gameLoop);
 }
 
+document.querySelector("#options-button").addEventListener("click", () => {
+  showScreen("options");
+  try { renderOptions(); } catch (error) { console.error("Could not render options", error); document.querySelector("#options-status").textContent = "Some options did not load."; }
+});
+document.querySelector("#options-back").addEventListener("click", () => { bindingCaptureAction = null; showScreen("title"); });
+document.querySelector("#double-battles-option").addEventListener("change", event => { gameOptions.doubleBattles = event.target.checked; saveGameOptions(); });
+document.querySelector("#audio-volume-option").addEventListener("input", event => {
+  gameOptions.volume = Number(event.target.value) / 100;
+  document.querySelector("#audio-volume-value").value = event.target.value + "%";
+  saveGameOptions();
+});
+document.querySelector("#auto-run-option").addEventListener("change", event => {
+  gameOptions.autoRun = event.target.checked; autoSprint = false; keys.clear(); saveGameOptions();
+});
+document.querySelector("#controls-reset").addEventListener("click", () => {
+  bindingCaptureAction = null;
+  gameOptions.controls = JSON.parse(JSON.stringify(optionDefaults.controls));
+  saveGameOptions();
+  renderOptions();
+  document.querySelector("#options-status").textContent = "Controls reset to default.";
+});
+document.querySelector("#kyle-joke-button").addEventListener("click", () => {
+  gameOptions.teaQueenCover = !gameOptions.teaQueenCover;
+  saveGameOptions(); applyTitleCover(); renderOptions();
+  document.querySelector("#options-status").textContent = gameOptions.teaQueenCover
+    ? "Tea Queen cover art enabled!" : "Original cover art restored.";
+});
+document.querySelector("#battle-target-cancel").addEventListener("click", () => {
+  pendingBattleAction = null; targetPickerOpen = false;
+  document.querySelector("#battle-message").textContent = "Choose an action.";
+  updateBattleActions(); updateBattleStats();
+});
+
+document.querySelector("#save-back").addEventListener("click", () => showScreen("title"));
 document.querySelector("#play-button").addEventListener("click", () => {
-  storyIndex = 0;
-  renderStory();
-  showScreen("story");
+  openSaveMenu();
 });
 
 document.querySelector("#story-prev").addEventListener("click", () => {
@@ -638,11 +1045,17 @@ document.querySelector("#upgrade-button").addEventListener("click", () => {
   showScreen("upgrades");
 });
 document.querySelector("#close-upgrades").addEventListener("click", () => showScreen("game"));
-document.querySelector("#reset-button").addEventListener("click", resetGame);
-document.querySelector("#credits-return").addEventListener("click", () => { resetGame(); showScreen("title"); });
+document.querySelector("#reset-button").addEventListener("click", confirmRestartSave);
+document.querySelector("#save-menu-button").addEventListener("click", openSaveMenu);
+document.querySelector("#credits-return").addEventListener("click", () => {
+  saveProgress(); activeSaveSlot = null; resetGame(); showScreen("title");
+});
+document.querySelector("#credits-continue").addEventListener("click", continuePostgame);
+document.querySelector("#rematch-retreat").addEventListener("click", () => endKyleRematch('retreat'));
 document.querySelector("#attack-action").addEventListener("click", attackAction);
 document.querySelector("#light-spell-action").addEventListener("click", lightSpellAction);
 document.querySelector("#soul-spell-action").addEventListener("click", soulSpellAction);
+document.querySelector("#starfall-action").addEventListener("click", starfallAction);
 document.querySelector("#attack-boost").addEventListener("click", boostPlayerAttack);
 document.querySelector('#skillcheck-hit').addEventListener('click', submitSkillCheck);
 document.querySelector("#defend-action").addEventListener("click", defendAction);
@@ -656,13 +1069,39 @@ document.querySelectorAll("[data-upgrade]").forEach((button) => {
 });
 
 window.addEventListener("keydown", (event) => {
+  if (document.querySelector('#save-confirm').open || currentScreen === 'saves') return;
   const key = event.key.toLowerCase();
-  if (["arrowleft", "arrowright", "arrowup", "arrowdown", "a", "s", "d", "w", " "].includes(key)) {
+  if (bindingCaptureAction && currentScreen === "options") {
     event.preventDefault();
+    if (key === "escape") { bindingCaptureAction = null; document.querySelector("#options-status").textContent = "Key change canceled."; }
+    else {
+      gameOptions.controls[bindingCaptureAction] = [key];
+      document.querySelector("#options-status").textContent = controlLabels[bindingCaptureAction] + " is now " + displayKey(key) + ".";
+      bindingCaptureAction = null; saveGameOptions();
+    }
+    renderOptions(); return;
+  }
+  const movementKeys = ["moveUp", "moveDown", "moveLeft", "moveRight"].flatMap(bindingKeys);
+  if (movementKeys.includes(key) || key === " ") event.preventDefault();
+  if (currentScreen === "game" && gameOptions.autoRun && keyMatches("sprint", key) && !event.repeat) {
+    event.preventDefault(); autoSprint = !autoSprint; keys.delete(key);
+    showTemporaryPrompt(autoSprint ? "Auto-run on." : "Auto-run off."); return;
+  }
+  if (key === "d" && !event.repeat && currentScreen === "game" && gameMode === "area"
+    && currentAreaId === "pristineCastle" && daggerTestMode.inspections > 0 && nearbyCastleFeature() === "dagger") {
+    event.preventDefault();
+    keys.delete(key);
+    daggerTestMode.inspections = 0;
+    daggerTestMode.enabled = false;
+    daggerTestMode.starfallUnlocked = false;
+    magicMenuOpen = false;
+    updateBattleActions();
+    showTemporaryPrompt("The dagger's hidden power fades.");
+    return;
   }
   keys.add(key);
 
-  if (currentScreen === "battle" && key === "z") {
+  if (currentScreen === "battle" && keyMatches("battleTiming", key)) {
     event.preventDefault();
     if (!event.repeat) {
       if (activeSkillCheck) submitSkillCheck();
@@ -671,26 +1110,30 @@ window.addEventListener("keydown", (event) => {
     return;
   }
 
-  if (currentScreen === "lose" && (key === "z" || key === " ")) {
+  if (currentScreen === "lose" && (keyMatches("interact", key) || key === " ")) {
     revivePlayerAtAreaStart();
     return;
   }
 
-  if (currentScreen === "game" && !event.repeat && (key === "enter" || key === " ") && dismissDialogue()) {
+  if (currentScreen === "game" && !event.repeat && (keyMatches("interact", key) || key === " ") && dismissDialogue()) {
     event.preventDefault();
     return;
   }
-  if (currentScreen === "game" && !event.repeat && (key === "e" || key === "m")) {
+  if (currentScreen === "game" && !event.repeat && keyMatches("quickExit", key)) {
     quickExitInterior();
     return;
   }
 
-  if (key === "h" && !event.repeat && currentScreen === "game" && gameMode === "area"
-    && currentAreaId === "pristineCastle" && daggerTestMode.inspections >= 3 && !daggerTestMode.enabled) {
+  const daggerCodeReady = !event.repeat && currentScreen === "game" && gameMode === "area"
+    && currentAreaId === "pristineCastle" && daggerTestMode.inspections >= 3;
+  if (key === "h" && daggerCodeReady && !daggerTestMode.enabled) {
     daggerTestMode.enabled = true;
   }
-  if ((key === "z" || key === "enter") && !event.repeat) usePrompt();
-  if (key === "u" && currentScreen === "game") {
+  if (key === "=" && daggerCodeReady && !daggerTestMode.starfallUnlocked) {
+    daggerTestMode.starfallUnlocked = true;
+  }
+  if (keyMatches("interact", key) && !event.repeat) usePrompt();
+  if (keyMatches("divinePath", key) && currentScreen === "game") {
     updateUpgradeButtons();
     showScreen("upgrades");
   }
@@ -712,7 +1155,14 @@ initializeAreaRockDecorations();
 initializeAreaEnemies();
 initializeBoss();
 chooseSpecialVillageResident();
+initializeSaveSystem();
+applyTitleCover();
 updateHud();
 updateBattleActions();
 renderStory();
 drawWorld();
+for (const visual of ["ground", "flying"]) {
+  sylvanSprites[visual].addEventListener("load", () => {
+    if (currentScreen === "battle") { updateBattleEnemyDisplay(); updateMultiBattleDisplay(); }
+  });
+}
