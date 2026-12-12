@@ -135,6 +135,7 @@ function showScreen(name) {
   screens[name] = nextScreen;
   Object.values(screens).filter(screen => screen?.classList).forEach(screen => screen.classList.remove("active"));
   nextScreen.classList.add("active"); currentScreen = name; keys.clear();
+  renderBattlePresentation();
   if (name === "game") {
     nextScreen.focus({ preventScroll: true });
     window.setTimeout(() => {
@@ -203,40 +204,41 @@ function applyBattleEnemyPortrait(face, enemy) {
 function updateMultiBattleDisplay() {
   const stage = document.querySelector(".battle-stage");
   const formation = document.querySelector("#multi-enemy-formation");
-  const playerStats = document.querySelector("#multi-player-stats");
-  const multi = battleEnemies.length > 1;
+  const combatants = livingBattleEnemies();
+  const multi = combatants.length > 1;
   stage.classList.toggle("multi-battle", multi);
   formation.classList.toggle("hidden", !multi);
-  playerStats.classList.toggle("hidden", !multi);
-  if (!multi) return;
-
-  const playerMeter = playerStats.querySelector("meter");
-  playerMeter.max = playerState.maxHealth;
-  playerMeter.value = playerState.health;
-  playerStats.querySelector('span').textContent = kyleRematch
-    ? `${playerState.health}/${playerState.maxHealth} HP · Atk ${playerState.restorePower} · Def ${playerState.defense}` : 'Stats';
+  const focusedEnemy = formation.contains(document.activeElement) ? document.activeElement.dataset.enemyId : null;
   formation.replaceChildren();
-  battleEnemies.forEach((enemy, index) => {
-    const card = document.createElement("div");
+  if (!multi) return;
+  formation.style.setProperty('--formation-columns', Math.min(combatants.length, 3));
+  combatants.forEach((enemy, index) => {
+    const card = document.createElement("button"); card.type = 'button';
+    card.dataset.enemyId = enemy.id;
     const isSoul = enemy.visual === "flying";
     card.className = "multi-enemy-card" + (enemy === activeEnemy ? " targeted" : "") + (enemy.restored || enemy.control <= 0 ? " restored" : "");
     card.style.setProperty("--enemy-index", index);
+    card.disabled = battleBusy;
+    card.setAttribute('aria-label', `Target ${enemy.battleLabel || enemy.name || 'enemy'}, level ${enemy.level}`);
+    card.setAttribute('aria-pressed', String(enemy === activeEnemy));
+    card.addEventListener('click', () => chooseBattleTarget(enemy));
     const name = document.createElement("span");
     name.className = "multi-enemy-name";
     name.textContent = enemy.battleLabel || enemy.name || "Enemy";
     const face = document.createElement("div");
     face.className = "battle-cube enemy-cube multi-enemy-face" + (isSoul ? " soul" : "") + (enemy === activeEnemy ? " targeted" : "");
     applyBattleEnemyPortrait(face, enemy);
-    card.style.marginTop = Math.min(index, 3) * 22 + "px";
+    card.style.marginTop = (index % 3) * 22 + "px";
     const meter = document.createElement("meter");
     meter.min = 0; meter.max = enemy.controlMax || 1; meter.value = Math.max(0, enemy.control || 0);
     meter.setAttribute("aria-label", (enemy.battleLabel || "Enemy") + " health");
     const stats = document.createElement("span");
     stats.className = "multi-enemy-stats";
-    stats.textContent = kyleRematch ? `${enemy.control}/${enemy.controlMax} · Atk ${enemy.attack} · Def ${enemy.defense}` : "Stats";
+    stats.textContent = `${enemy.control}/${enemy.controlMax} · Lv ${enemy.level}`;
     card.append(name, face, meter, stats);
     formation.append(card);
   });
+  if (focusedEnemy) [...formation.children].find(card => card.dataset.enemyId === focusedEnemy)?.focus({ preventScroll: true });
 }
 
 function chooseBattleTarget(enemy) {
@@ -320,18 +322,20 @@ function startBattle(enemy) {
 
 function updateBattleStats() {
   updateKyleRematchPhase();
-  document.querySelector("#enemy-control-heading").textContent = battleEnemies.length > 1 ? "Selected Target" : "Enemy Control";
+  document.querySelector("#enemy-control-heading").textContent = livingBattleEnemies().length > 1 ? "Selected enemy" : "Enemy Control";
   document.querySelector("#player-health-meter").max = playerState.maxHealth;
   document.querySelector("#player-health-meter").value = playerState.health;
   document.querySelector("#player-health").textContent = playerState.health + " / " + playerState.maxHealth;
   document.querySelector("#enemy-control-meter").max = activeEnemy?.controlMax || 12;
   document.querySelector("#enemy-control-meter").value = activeEnemy?.control || 0;
+  document.querySelector("#enemy-control-value").textContent = `${activeEnemy?.control || 0} / ${activeEnemy?.controlMax || 0}`;
   document.querySelector("#enemy-control").textContent = activeEnemy
-    ? (battleEnemies.length > 1 && activeEnemy.battleLabel ? activeEnemy.battleLabel + ": " : "") + activeEnemy.control + " / " + activeEnemy.controlMax + " | Lv " + activeEnemy.level + " | Atk " + activeEnemy.attack + " | Def " + activeEnemy.defense
+    ? "Lv " + activeEnemy.level + " · Atk " + activeEnemy.attack + " · Def " + activeEnemy.defense
     : "0";
   updateMultiBattleDisplay();
   updateBattleTargets();
   renderKyleRematchStatus();
+  renderBattlePresentation();
 }
 
 function setBattleButtons(disabled) {
@@ -351,6 +355,7 @@ function setBattleButtons(disabled) {
 function updateBattleActions() {
   const hasStrengthen = playerState.upgrades.strengthen > 0;
   const actionsDisabled = battleBusy || targetPickerOpen;
+  renderBattlePresentation();
   document.querySelector("#attack-action").textContent = playerState.magic ? "Magic" : "Attack";
   document.querySelector("#attack-action").setAttribute("aria-expanded", String(playerState.magic && magicMenuOpen));
   const starfallUnlocked = daggerTestMode.starfallUnlocked && playerState.magic;
@@ -1052,6 +1057,7 @@ document.querySelector("#credits-return").addEventListener("click", () => {
 });
 document.querySelector("#credits-continue").addEventListener("click", continuePostgame);
 document.querySelector("#rematch-retreat").addEventListener("click", () => endKyleRematch('retreat'));
+document.querySelector("#battle-run").addEventListener("click", runFromBattle);
 document.querySelector("#attack-action").addEventListener("click", attackAction);
 document.querySelector("#light-spell-action").addEventListener("click", lightSpellAction);
 document.querySelector("#soul-spell-action").addEventListener("click", soulSpellAction);

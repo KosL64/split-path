@@ -607,13 +607,20 @@ function drawPlayer() {
   ctx.save();
   ctx.translate(drawX + (player.facing === -1 ? spriteWidth : 0), drawY);
   ctx.scale(player.facing * spriteScale, spriteScale * (1 - sitProgress * 0.2));
+  drawKingArtwork(ctx, player.view);
+  ctx.restore();
+}
+
+function drawKingArtwork(ctx, view = "front") {
+  ctx.save();
+  const roundRect = (...args) => { ctx.beginPath(); ctx.roundRect(...args); };
   const x = 0;
   const y = 0;
   ctx.strokeStyle = "#201f25";
   ctx.lineWidth = 4;
   ctx.lineJoin = "round";
 
-  if (player.view === "back") {
+  if (view === "back") {
     ctx.fillStyle = "#f4e84c";
     ctx.beginPath();
     ctx.moveTo(x + 12, y + 35);

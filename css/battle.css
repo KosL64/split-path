@@ -1,0 +1,110 @@
+/* Battle reference: charcoal arena, full King, yellow actions and magenta Control. */
+#battle-screen { --battle-yellow: #f4f325; --battle-magenta: #eb009e; background: #242424; }
+#battle-screen .battle-panel {
+  position: relative; width: min(100%, 1180px); padding: 22px 26px 24px;
+  border: 1px solid #565656; border-radius: 8px; background: #393939; box-shadow: none;
+  display: flex; flex-direction: column; gap: 16px; overflow: visible;
+}
+#battle-screen .battle-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 36px; }
+#battle-screen .battle-toolbar button { min-height: 34px; padding: 4px 14px; }
+#battle-encounter-label { margin-left: auto; color: #e2dce3; font-size: .84rem; text-align: right; }
+#battle-screen .battle-stage {
+  position: relative; display: grid; grid-template-columns: minmax(130px, .65fr) minmax(24px, .6fr) minmax(250px, 1.4fr);
+  align-items: center; gap: 20px; min-height: 300px; padding: 16px 20px 26px; overflow: visible;
+}
+#battle-screen .battle-stage > :not(#battle-particles) { position: relative; z-index: 1; }
+#battle-screen #battle-player {
+  grid-column: 1; grid-row: 1; width: 180px; max-width: 100%; height: auto; aspect-ratio: 104 / 150;
+  border: 0; border-radius: 0; background: none; justify-self: center; object-fit: contain;
+}
+#battle-screen .battle-beam {
+  display: block; grid-column: 2; grid-row: 1; width: calc(100% + 42px); height: 6px;
+  margin-left: -21px; margin-top: 15px; background: #969696; opacity: .75; border-radius: 5px;
+}
+#battle-screen #battle-enemy { grid-column: 3; grid-row: 1; justify-self: center; }
+#battle-screen .enemy-cube.sprite-enemy, #battle-screen .enemy-cube.multi-enemy-face.sprite-enemy {
+  width: 144px; height: 166px; max-width: none; padding: 0; border: 0; border-radius: 0;
+  background-color: transparent; background-size: contain; background-position: center; box-shadow: none;
+}
+#battle-screen .enemy-cube.sprite-enemy.flying-enemy, #battle-screen .multi-enemy-face.sprite-enemy.flying-enemy {
+  width: 144px; height: 192px; background-size: auto 100%; background-position: center top;
+}
+#battle-screen .enemy-cube.boss-cube { width: 164px; height: 200px; }
+#battle-screen .multi-enemy-formation {
+  grid-column: 3; grid-row: 1; display: grid; grid-template-columns: repeat(var(--formation-columns, 2), minmax(0, 1fr));
+  align-items: start; justify-items: center; gap: 22px 0; min-width: 0; width: 88%;
+  max-width: calc(var(--formation-columns, 2) * 116px); justify-self: center;
+}
+#battle-screen .multi-enemy-formation.hidden { display: none; }
+#battle-screen .multi-enemy-card {
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+  width: calc(100% + 14px); min-width: 0; padding: 4px; border: 0; border-radius: 8px;
+  background: transparent; text-align: center; box-shadow: none; color: #fff; opacity: 1;
+}
+#battle-screen .multi-enemy-card:disabled { opacity: 1; cursor: default; }
+#battle-screen .multi-enemy-card.targeted { z-index: 3; }
+#battle-screen .multi-enemy-face.targeted { outline: 3px solid var(--battle-yellow); outline-offset: 5px; border-radius: 8px; }
+#battle-screen .multi-enemy-card:hover:not(:disabled), #battle-screen .multi-enemy-card:focus-visible { outline: 2px solid #ffffb5; z-index: 4; }
+#battle-screen .multi-enemy-name { font-size: .85rem; color: #fff1fc; }
+#battle-screen .multi-enemy-stats { font-size: .73rem; color: #f7e0f0; }
+#battle-screen .multi-enemy-card meter { width: min(100%, 135px); height: 14px; }
+#battle-screen .battle-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: auto; align-items: start; }
+#battle-screen .battle-stats label { display: grid; position: relative; gap: 8px; min-width: 0; font-weight: 800; color: #111; }
+#battle-screen .battle-stats meter { width: 100%; height: 32px; }
+#battle-screen .battle-stats label > meter { grid-area: 1 / 1; }
+#battle-screen meter {
+  --bar-color: var(--battle-magenta); appearance: none; -webkit-appearance: none;
+  border: 2px solid #161616; border-radius: 3px; padding: 0;
+  background: linear-gradient(to right, var(--bar-color) 0 var(--meter-fill, 100%), #b9acb5 var(--meter-fill, 100%) 100%);
+}
+/* Keep native meter semantics, with consistent paint/alignment across browsers. */
+#battle-screen meter::-webkit-meter-inner-element { opacity: 0; }
+#battle-screen meter::-moz-meter-bar { opacity: 0; }
+#battle-screen #player-health-meter { --bar-color: #ffff86; }
+#battle-screen .battle-meter-label { position: relative; grid-area: 1 / 1; align-self: center; z-index: 1; margin: 0; padding: 0 5px; display: flex; justify-content: center; flex-wrap: wrap; gap: 5px; line-height: 1.2; color: #090909; font-size: .94rem; pointer-events: none; }
+#battle-screen .battle-meter-label > span { margin: 0; font: inherit; }
+#battle-screen .battle-enemy-details { grid-area: 2 / 1; color: #faf4fa; font-size: 1rem; font-weight: 800; text-align: center; }
+#battle-screen #battle-message { margin: 4px 0; color: #fff9cd; min-height: 24px; line-height: 1.45; }
+#battle-screen .battle-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+#battle-screen .battle-actions button, #battle-screen .battle-toolbar button {
+  background: #dfdf1c; color: #303000; border: 2px solid #aaaa15; border-radius: 4px; font-weight: 900;
+}
+#battle-screen .battle-actions button { min-height: 44px; min-width: 100px; padding: 8px 16px; }
+#battle-screen .battle-actions button:hover:not(:disabled), #battle-screen .battle-toolbar button:hover:not(:disabled),
+#battle-screen .battle-actions button:focus-visible, #battle-screen .battle-toolbar button:focus-visible {
+  color: #111; background: #ffff8a; border-color: #ffffda; outline: 3px solid #efef2b; outline-offset: 2px;
+}
+#battle-screen #battle-run.hidden, #battle-screen #rematch-retreat.hidden { display: none; }
+#battle-screen #rematch-retreat { margin: 0; }
+#battle-screen #attack-timing { min-height: 0; margin: 0; }
+#battle-screen #attack-timing:not(.timing-open) { display: none; }
+#battle-screen #attack-timing.timing-open { min-height: 48px; }
+#battle-screen #battle-targets { margin: 0; }
+#battle-screen #battle-targets:not(.hidden)::before { content: 'Choose an enemy'; grid-column: 1 / -1; color: #fffbc4; }
+#battle-screen .battle-target { background: #29272c; }
+#battle-screen #rematch-status { margin: 0; font-size: .83rem; }
+#battle-screen .battle-stage.attack-effect::after { z-index: 2; pointer-events: none; }
+#battle-screen #battle-particles { position: absolute; inset: -60px -16px -14px; overflow: hidden; z-index: 0; pointer-events: none; }
+#battle-particles[hidden] { display: none; }
+#battle-particles span { position: absolute; bottom: -10px; width: 5px; height: 5px; background: #ff29c7; border-radius: 50%; animation: rematch-mote var(--mote-time) linear var(--mote-delay) infinite; }
+#battle-screen.rematch-phase-two { background: #1b0926; }
+#battle-screen.rematch-phase-two .battle-panel { background: #2b103b; border-color: #77358b; }
+@keyframes rematch-mote { from { transform: translate(0, 0); opacity: 0; } 15%, 75% { opacity: .75; } to { transform: translate(var(--mote-drift), -520px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #battle-particles span { animation: none; display: none; } }
+@media (max-width: 680px) {
+  #battle-screen .battle-panel { padding: 14px; gap: 14px; }
+  #battle-screen .battle-stage { grid-template-columns: 100px minmax(12px, .18fr) minmax(0, 1fr); padding: 12px 0 26px; gap: 10px; min-height: 220px; }
+  #battle-screen #battle-player { width: 106px; }
+  #battle-screen .enemy-cube.sprite-enemy, #battle-screen .enemy-cube.multi-enemy-face.sprite-enemy { width: 92px; height: 110px; }
+  #battle-screen .enemy-cube.sprite-enemy.flying-enemy, #battle-screen .multi-enemy-face.sprite-enemy.flying-enemy { width: 96px; height: 138px; }
+  #battle-screen .enemy-cube.boss-cube { width: 104px; height: 145px; }
+  #battle-screen .multi-enemy-formation { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 164px; }
+  #battle-screen .multi-enemy-card { gap: 5px; width: calc(100% + 6px); }
+  #battle-screen .multi-enemy-name { font-size: .7rem; }
+  #battle-screen .multi-enemy-stats { font-size: .65rem; }
+  #battle-screen .battle-stats { gap: 16px; }
+  #battle-screen .battle-meter-label { font-size: .72rem; gap: 3px; }
+  #battle-screen .battle-enemy-details { font-size: .85rem; }
+  #battle-screen .battle-actions button { min-width: 80px; padding: 8px 12px; }
+  #battle-encounter-label { font-size: .72rem; }
+}

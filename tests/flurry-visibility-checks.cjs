@@ -31,8 +31,8 @@ module.exports = async function verifyFlurryAndVisibility(page, label) {
     attackAction();
     pendingAttack.startedAt = performance.now() - attackTimingDuration / 2;
     pendingAttack.deadline = performance.now() + attackTimingDuration / 2;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z' }));
   });
-  await page.keyboard.press('z');
   assert.equal(await page.evaluate(() => activeEnemy.controlMax - activeEnemy.control), 108, 'Perfect Attack is four spell hits, without an extra multiplier');
   assert.match(await page.locator('#battle-message').textContent(), /Flurry/);
   const checks = await page.evaluate(() => {
@@ -85,7 +85,8 @@ module.exports = async function verifyFlurryAndVisibility(page, label) {
     glow: getComputedStyle(element).boxShadow, clip: getComputedStyle(element).backgroundSize
   })));
   assert.ok(styles[1].height > styles[0].height, 'Flying portrait is larger than ground portrait');
-  assert.ok(styles.every(style => style.color === 'rgb(96, 89, 104)' && style.glow === 'none'), 'Both enemies get a lighter backdrop without glow');
+  assert.ok(styles.every(style => style.color === 'rgba(0, 0, 0, 0)' && style.glow === 'none'), 'Both sprites stay clear against the shared battle backdrop without glow');
+  assert.equal(await page.locator('#battle-screen .battle-panel').evaluate(element => getComputedStyle(element).backgroundColor), 'rgb(57, 57, 57)');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   await page.locator('#battle-screen .battle-panel').screenshot({ path: path.join(os.tmpdir(), `split-path-flurry-visibility-${label}.png`) });
   await page.evaluate(() => { resetGame(); });

@@ -27,9 +27,10 @@ function ensureRematchKyle() {
     castle.enemies = castle.enemies.filter(enemy => !enemy.rematchKyle);
     return;
   }
-  if (castle.enemies.some(enemy => enemy.rematchKyle)) return;
+  const existing = castle.enemies.find(enemy => enemy.rematchKyle);
+  if (existing) { existing.level = 1000; return; }
   castle.enemies.push({ id: 'kyle-rematch', name: 'Kyle Rematch', kind: 'boss', visual: 'boss',
-    originArea: 'pristineCastle', rematchKyle: true, level: 100, attack: kyleRematchRules.attack,
+    originArea: 'pristineCastle', rematchKyle: true, level: 1000, attack: kyleRematchRules.attack,
     defense: kyleRematchRules.defense, maxHealth: kyleRematchRules.health,
     controlMax: kyleRematchRules.health, control: kyleRematchRules.health,
     x: 8 * config.tileSize, y: 8 * config.tileSize, spawnX: 8 * config.tileSize, spawnY: 8 * config.tileSize,
@@ -47,7 +48,7 @@ function beginKyleRematch(boss) {
     critBlocks: 0, stunEvades: 0, thornStance: false, curseActive: false, poison: [], healedPhases: new Set(),
     baseline: { maxHealth: playerState.maxHealth, restorePower: playerState.restorePower,
       defense: playerState.defense, health: playerState.health } };
-  Object.assign(boss, { attack: kyleRematchRules.attack, defense: kyleRematchRules.defense,
+  Object.assign(boss, { level: 1000, attack: kyleRematchRules.attack, defense: kyleRematchRules.defense,
     controlMax: kyleRematchRules.health, control: kyleRematchRules.health });
 }
 
@@ -84,6 +85,7 @@ function cleanupKyleRematch(outcome) {
   pendingBattleAction = null; targetPickerOpen = false; battleBusy = false; battleDefending = false;
   enemyPhaseInProgress = false; battleAttackBoost = 0; battleDefenseBoost = 0; extraLifeActive = false;
   renderKyleRematchStatus();
+  renderBattlePresentation();
 }
 
 function endKyleRematch(outcome) {

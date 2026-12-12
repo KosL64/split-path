@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Split Path</title>
   <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/battle.css" />
 </head>
 <body>
   <main id="app">
@@ -92,29 +93,30 @@
       <p id="control-strip" class="control-strip"></p>
     </section>
 
-    <section id="battle-screen" class="screen">
+    <section id="battle-screen" class="screen battle-ui">
       <div class="battle-panel">
-        <div class="battle-stage" aria-hidden="true">
-          <div id="battle-player" class="battle-cube player-cube"></div>
-          <div class="battle-beam"></div>
-          <div id="battle-enemy" class="battle-cube enemy-cube"></div>
-          <div id="multi-player-stats" class="multi-player-stats hidden">
-            <meter min="0" max="20" value="20" aria-label="Player health"></meter>
-            <span>Stats</span>
-          </div>
+        <div class="battle-toolbar">
+          <button id="battle-run" type="button">Run Away</button>
+          <button id="rematch-retreat" class="hidden" type="button">Leave Rematch</button>
+          <span id="battle-encounter-label"></span>
+        </div>
+        <div class="battle-stage">
+          <div id="battle-particles" aria-hidden="true"></div>
+          <canvas id="battle-player" class="battle-king" width="416" height="600" role="img" aria-label="The Pristine King"></canvas>
+          <div class="battle-beam" aria-hidden="true"></div>
+          <div id="battle-enemy" class="battle-cube enemy-cube" aria-hidden="true"></div>
           <div id="multi-enemy-formation" class="multi-enemy-formation hidden"></div>
         </div>
 
         <div class="battle-stats">
-          <label>
-            Player Health
+          <label class="player-health-stat">
             <meter id="player-health-meter" min="0" max="20" value="20"></meter>
-            <span id="player-health">20 / 20</span>
+            <span class="battle-meter-label">Player health <span id="player-health">20 / 20</span></span>
           </label>
           <label id="enemy-control-stat">
-            <span id="enemy-control-heading">Enemy Control</span>
             <meter id="enemy-control-meter" min="0" max="12" value="12"></meter>
-            <span id="enemy-control">12</span>
+            <span class="battle-meter-label"><span id="enemy-control-heading">Enemy Control</span> <span id="enemy-control-value">12 / 12</span></span>
+            <span id="enemy-control" class="battle-enemy-details">Lv 1 · Atk 4 · Def 3</span>
           </label>
         </div>
 
@@ -122,7 +124,6 @@
         <button id="battle-target-cancel" class="hidden" type="button">Cancel target choice</button>
         <p id="battle-message">A controlled cube blocks the path.</p>
         <p id="rematch-status" class="hidden" role="status"></p>
-        <button id="rematch-retreat" class="hidden" type="button">Leave rematch</button>
 
         <div id="attack-timing">
           <button id="attack-boost" disabled aria-label="Strike: center bonus 20 percent, perfect bonus 25 percent" aria-keyshortcuts="Z">Strike <kbd>Z</kbd></button>
@@ -141,8 +142,8 @@
           <button id="light-spell-action" class="hidden">Light Spell</button>
           <button id="soul-spell-action" class="hidden">Soul Spell</button>
           <button id="starfall-action" class="hidden">Starfall Vengence</button>
-          <button id="defend-action">Defend</button>
           <button id="heal-action">Heal</button>
+          <button id="defend-action">Defend</button>
           <button id="heal-now-action" class="hidden">Heal</button>
           <button id="strengthen-attack-action" class="hidden">Strengthen: Attack</button>
           <button id="strengthen-defense-action" class="hidden">Strengthen: Defense</button>
@@ -286,6 +287,7 @@
   <script src="js/battle-skillchecks.js"></script>
   <script src="js/save-system.js"></script>
   <script src="js/kyle-rematch.js"></script>
+  <script src="js/battle-presentation.js"></script>
   <script src="js/game.js"></script>
 </body>
 </html>

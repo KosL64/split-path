@@ -16,13 +16,15 @@ opened directly, with no build step or module server.
 | `js/battle-skillchecks.js` | Circular healing and Life Steal checks, timing and sequence cleanup |
 | `js/save-system.js` | Four save slots, validation, browser storage, checkpoints, stickers and save UI |
 | `js/kyle-rematch.js` | Postgame Kyle, phase/move rules, eight variants, temporary effects and cleanup |
+| `js/battle-presentation.js` | Shared battle King portrait, phase presentation, encounter label and ordinary escape |
 | `js/game-state.js` | Shared player state, configuration, combat state and geometry/canvas helpers |
 | `css/styles.css` | HTML UI styling, including battle and upgrade screens |
+| `css/battle.css` | Reference battle layout, stable combatant sizes, yellow/magenta meters, action states and phase particles |
 
 ## Loading And Shared State
 
 `index.html` loads `game-state`, `map-data`, `map-assets`, `map-mechanics`,
-`map-rendering`, `map-landmarks`, `map-overworld`, `battle-skillchecks`, `save-system`, `kyle-rematch`, then `game`. Keep that order. Only `game.js` starts world
+`map-rendering`, `map-landmarks`, `map-overworld`, `battle-skillchecks`, `save-system`, `kyle-rematch`, `battle-presentation`, then `game`. Keep that order. Only `game.js` starts world
 initialization after all scripts have loaded. The map files define data, load
 images, and declare functions; they do not start the game loop or bind keys.
 
@@ -62,6 +64,42 @@ dependencies, so check castle interactions, movement, encounters, restoration,
 reset, spells and timing bonuses when merging.
 
 ## Verification
+
+### Battle Reference Layout
+
+`img/assets/New battle UI.png` is a design reference; the interface stays live
+HTML/CSS with native accessible meters and real action/target buttons. World and
+battle King portraits share `drawKingArtwork` in `map-rendering.js`; the battle
+canvas caches its fixed front-facing artwork. No new image asset is needed.
+
+The charcoal arena uses the current King and enemy art, pale-yellow player
+health, magenta Control, bottom actions, and matching mouse/keyboard highlight
+states. Single and multi battles share one player meter and selected-enemy HUD.
+Group portraits keep the same sizes as single portraits and overlap slightly in
+a staggered formation. Living targets can be selected through their portraits;
+the separate target picker only opens when an action needs multiple-target
+selection. Portraits re-enable after enemy turns and retain focus when rebuilt.
+
+Multi encounters keep the existing two-tile, center-to-center joining rule and
+the saved Multi Battles option. The encounter label explicitly reports when
+the option is off. Real proximity encounters are covered by the UI regression.
+
+Run Away is available only between turns in ordinary encounters. It clears
+pending combat state, retains current player health and already-earned rewards,
+grants no escape reward, resets surviving enemies' Control and returns the King
+to the area's start with 2.5 seconds of contact grace. Ordinary boss encounters
+cannot use it. Rematch Kyle retains Leave Rematch and its checkpoint rules.
+
+Rematch Kyle displays level 1000 on the map and in battle, including older saves.
+His fixed 10,000 health, 1,000 attack and 50 defense are not recalculated from that
+level. Phase two adds a dark-purple arena and twelve rising magenta particles.
+Particle positions do not consume combat randomness. Reduced-motion users see
+no particle animation; leaving battle clears the phase styling and hides them.
+
+Run `node tests/map-regression.cjs --battle-ui-only` for desktop HTTP and mobile
+direct-file checks of King artwork, meter layout, real multi encounters, constant
+portrait sizes, targeting/timing, escape guards, original bosses, rematch level
+migration, particles and cleanup. Reference screenshots go to the OS temp folder.
 
 Multi-battle joining uses a two-tile radius around the encountered enemy's
 center (`config.multiBattleRadiusTiles`). Controlled souls move 25% faster only
