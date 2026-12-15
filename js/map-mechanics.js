@@ -1040,7 +1040,7 @@ function collidesWithBlockedTile(rect) {
 
 function isBlockedTile(tile) {
   tile = resolveLandscapeTile(tile);
-  return !tile || tile === "^" || tile === "T" || tile === "W" || tile === "X" || tile === "Y" || tile === "H" || tile === "K" || tile === "V" || tile === "h" || tile === "L" || tile === "F" || tile === "b" || tile === "t" || (tile === "B" && !castleState.exitCleared);
+  return !tile || tile === "^" || tile === "T" || tile === "W" || tile === "X" || tile === "Y" || tile === "H" || tile === "K" || tile === "V" || tile === "h" || tile === "L" || tile === "F" || tile === "b" || tile === "t" || tile === "O" || tile === "A" || tile === "I" || (tile === "B" && !castleState.exitCleared);
 }
 
 function updateCamera() {

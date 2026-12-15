@@ -53,6 +53,10 @@ function drawAreaMap(areaId = currentAreaId, cameraX = areas[areaId].cameraX, ca
   drawAreaRocks(area, cameraX, cameraY, areaId);
   (area.teleportPads || []).forEach(pad => drawTeleportPad(pad, cameraX, cameraY, areaId));
   if (areaId === "pristineCastle") {
+    [[8, 4, 1, true], [16, 4, -1, false]].forEach(([col, row, direction, cloakChip]) =>
+      drawFallenKingStatue(col * config.tileSize - cameraX, row * config.tileSize - cameraY, direction, cloakChip));
+    drawCastleCarpet(cameraX, cameraY);
+    drawCastleChestPile(cameraX, cameraY);
     drawCastleThrone((area.throne.x + 1) * config.tileSize - cameraX, (area.throne.y + 1) * config.tileSize - cameraY);
     drawCastleWallDecorations(cameraX, cameraY);
   }
@@ -356,7 +360,6 @@ function drawTile(tile, x, y, healed, areaId) {
     ctx.stroke();
   }
 
-  if (tile === "V") drawFallenKingStatue(x, y);
   if (tile === "D") drawDustyDagger(x, y);
 
   if (tile === "B" && !castleState.exitCleared) {
@@ -479,68 +482,170 @@ function drawCastleThrone(x, y) {
     ctx.moveTo(left + 88, top + 59); ctx.lineTo(left + 96, top + 54); ctx.lineTo(left + 97, top + 63); ctx.stroke();
   }
 }
-function drawFallenKingStatue(x, y) {
+function drawCastleCarpet(cameraX, cameraY) {
+  const size = config.tileSize;
+  const x = 11.25 * size - cameraX;
+  const y = 4 * size - cameraY;
+  const width = 2.5 * size;
+  const height = 9 * size;
+  ctx.fillStyle = "#c8151d";
+  ctx.fillRect(x, y, width, height);
+  ctx.strokeStyle = "#78171b";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(x + 2, y + 2, width - 4, height - 4);
+  ctx.strokeStyle = "#e3b84f";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x + 8, y + 8); ctx.lineTo(x + 8, y + height - 8);
+  ctx.moveTo(x + width - 8, y + 8); ctx.lineTo(x + width - 8, y + height - 8);
+  ctx.stroke();
+  ctx.fillStyle = "#c8151d";
+  ctx.fillRect(x + 8, y + height - 4, width - 16, 8);
+}
+
+function drawWornChest(x, y, width, height, damaged = false) {
   ctx.save();
-  ctx.translate(x + 2, y + 34);
-  ctx.rotate(-0.52);
-  ctx.fillStyle = "#918b91";
-  ctx.strokeStyle = "#4d4952";
+  ctx.strokeStyle = "#342b29";
   ctx.lineWidth = 3;
-  ctx.fillRect(0, -15, 45, 27);
-  ctx.strokeRect(0, -15, 45, 27);
+  ctx.fillStyle = damaged ? "#796b56" : "#8b6740";
+  ctx.fillRect(x, y + height * 0.3, width, height * 0.7);
+  ctx.strokeRect(x, y + height * 0.3, width, height * 0.7);
+  ctx.fillStyle = damaged ? "#95846a" : "#aa8350";
   ctx.beginPath();
-  ctx.arc(38, -2, 14, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
+  ctx.moveTo(x + 2, y + height * 0.34);
+  ctx.lineTo(x + width * 0.1, y + 2);
+  ctx.lineTo(x + width * 0.9, y + 2);
+  ctx.lineTo(x + width - 2, y + height * 0.34);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#51463b";
+  ctx.fillRect(x + width * 0.46, y + height * 0.43, width * 0.1, height * 0.28);
+  ctx.strokeStyle = "#5b493b";
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(9, -14);
-  ctx.lineTo(18, -3);
-  ctx.lineTo(13, 9);
-  ctx.moveTo(29, -13);
-  ctx.lineTo(25, -1);
-  ctx.lineTo(34, 8);
+  ctx.moveTo(x + width * 0.18, y + height * 0.5);
+  ctx.lineTo(x + width * 0.28, y + height * 0.66);
+  if (damaged) {
+    ctx.lineTo(x + width * 0.21, y + height * 0.8);
+    ctx.moveTo(x + width * 0.76, y + height * 0.46);
+    ctx.lineTo(x + width * 0.68, y + height * 0.63);
+  }
   ctx.stroke();
+  ctx.restore();
+}
+
+function drawCastleChestPile(cameraX, cameraY) {
+  const size = config.tileSize;
+  const x = 1.48 * size - cameraX;
+  const y = 1.42 * size - cameraY;
+  const width = size * 0.68;
+  const height = size * 0.5;
+  drawWornChest(x, y + height * 1.08, width, height, true);
+  drawWornChest(x + size * 0.98, y + height * 1.08, width, height, true);
+  drawWornChest(x + size * 0.42, y, width, height, false);
+  drawWornChest(x + size * 1.48, y - height * 0.12, width * 0.8, height * 0.88, true);
+}
+
+function drawFallenKingStatue(x, y, direction = 1, cloakChip = false) {
+  ctx.save();
+  ctx.translate(x + config.tileSize, y + config.tileSize * 0.66);
+  ctx.rotate(direction * Math.PI / 2);
+  ctx.scale(0.66, 0.66);
+  ctx.translate(-39, -66);
+  drawKingArtwork(ctx, "front", {
+    outline: "#545459", body: "#8c8c91", face: "#b3b3b7", eyes: "#48484d",
+    detail: "#737378", crown: "#7d7d82", antlers: "#a0a0a5"
+  });
+  if (cloakChip) {
+    ctx.fillStyle = "#bbb3a4";
+    ctx.strokeStyle = "#69696e";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(10, 77); ctx.lineTo(19, 80); ctx.lineTo(15, 87); ctx.lineTo(8, 84);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
   ctx.restore();
 }
 
 function drawDustyDagger(x, y) {
   ctx.save();
-  ctx.translate(x + 13, y + 10);
-  ctx.rotate(Math.PI / 4);
-  ctx.fillStyle = "#a7a4a0";
-  ctx.strokeStyle = "#3c3940";
+  ctx.translate(x + config.tileSize * 0.54, y + config.tileSize * 0.54);
+  ctx.rotate(-Math.PI * 3 / 4);
   ctx.lineWidth = 2;
+  ctx.strokeStyle = "#39383b";
+  ctx.fillStyle = "#bfc0bd";
   ctx.beginPath();
-  ctx.moveTo(8, 0);
-  ctx.lineTo(15, 26);
-  ctx.lineTo(8, 36);
-  ctx.lineTo(1, 26);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = "#6e4f2c";
-  ctx.fillRect(4, -9, 8, 12);
-  ctx.fillRect(-1, 1, 18, 5);
+  ctx.moveTo(-5, -18); ctx.lineTo(0, -32); ctx.lineTo(5, -18); ctx.lineTo(4, 1); ctx.lineTo(-4, 1); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#bd6b45";
+  ctx.fillRect(-4, 2, 8, 17);
+  ctx.strokeRect(-4, 2, 8, 17);
+  ctx.fillStyle = "#4b4540";
+  ctx.fillRect(-9, 0, 18, 4);
+  ctx.restore();
+}
+
+function drawCastleBanner(x, y, width, height, torn = false) {
+  ctx.save();
+  ctx.strokeStyle = "#4a3827"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.lineTo(x + width + 4, y); ctx.stroke();
+  ctx.fillStyle = "#e9d877"; ctx.strokeStyle = "#776630"; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x, y + 3); ctx.lineTo(x + width, y + 3); ctx.lineTo(x + width - 2, y + height * 0.88);
+  if (torn) {
+    ctx.lineTo(x + width * 0.72, y + height * 0.82); ctx.lineTo(x + width * 0.55, y + height * 0.96);
+    ctx.lineTo(x + width * 0.36, y + height * 0.83); ctx.lineTo(x + width * 0.16, y + height * 0.93);
+  } else ctx.lineTo(x + width * 0.5, y + height);
+  ctx.lineTo(x + 2, y + height * 0.88); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+function drawCastleCandle(x, y) {
+  ctx.save();
+  ctx.strokeStyle = "#67482b"; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(x + 12, y + 38); ctx.lineTo(x + 12, y + 17); ctx.lineTo(x + 5, y + 17); ctx.stroke();
+  ctx.fillStyle = "#e8d988";
+  ctx.fillRect(x + 8, y + 5, 8, 14);
+  ctx.fillStyle = "#fff5a5";
+  ctx.beginPath(); ctx.moveTo(x + 12, y - 4); ctx.quadraticCurveTo(x + 23, y + 6, x + 12, y + 12);
+  ctx.quadraticCurveTo(x + 2, y + 6, x + 12, y - 4); ctx.fill();
+  ctx.fillStyle = "#af7a33";
+  ctx.fillRect(x, y + 37, 25, 4);
   ctx.restore();
 }
 
 function drawCastleWallDecorations(cameraX, cameraY) {
+  const size = config.tileSize;
   [19, 20, 21].forEach((col, index) => {
-    const x = col * config.tileSize - cameraX + 7;
-    const y = 2 * config.tileSize - cameraY - 5;
-    ctx.fillStyle = ["#594361", "#68464f", "#465769"][index];
-    ctx.strokeStyle = "#302b35";
+    const x = col * size - cameraX + 7;
+    const y = 2 * size - cameraY - 5;
+    ctx.fillStyle = "#f1eee1";
+    ctx.strokeStyle = "#37343a";
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(x + 17, y);
     ctx.quadraticCurveTo(x + 3, y + 15, x + 7, y + 43);
     ctx.lineTo(x + 29, y + 43);
     ctx.quadraticCurveTo(x + 33, y + 15, x + 17, y);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = "#a99058";
-    ctx.fillRect(x + 5, y - 4, 25, 4);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = "#c8c4b8"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x + 17, y + 9); ctx.lineTo(x + 15 + index * 2, y + 38); ctx.stroke();
+    ctx.fillStyle = "#7e6340"; ctx.fillRect(x + 5, y - 4, 25, 4);
+    if (index === 0 || index === 2) {
+      ctx.fillStyle = "#aaa69a";
+      ctx.beginPath(); ctx.moveTo(x + 7, y + 39); ctx.lineTo(x + 12, y + 43); ctx.lineTo(x + 18, y + 39); ctx.fill();
+    }
+  });
+
+  [2].forEach(row => {
+    drawCastleBanner(22 * size - cameraX + 6, row * size - cameraY, size * 0.55, size * 3);
+  });
+  [6, 10].forEach(row => {
+    drawCastleBanner(1 * size - cameraX + 6, row * size - cameraY, size * 0.55, size * 3);
+  });
+  drawCastleBanner(18.5 * size - cameraX, 11 * size - cameraY, size * 0.72, size * 0.72, true);
+
+  [[1.0, 4.5], [1.0, 9.2], [1.0, 13.1], [21.1, 8.5]].forEach(([col, row]) => {
+    drawCastleCandle(col * size - cameraX, row * size - cameraY);
   });
 }
 
@@ -611,17 +716,21 @@ function drawPlayer() {
   ctx.restore();
 }
 
-function drawKingArtwork(ctx, view = "front") {
+function drawKingArtwork(ctx, view = "front", statueColors = null) {
   ctx.save();
   const roundRect = (...args) => { ctx.beginPath(); ctx.roundRect(...args); };
+  const colors = statueColors || {
+    outline: "#201f25", body: "#f4e84c", face: "#f4f1dc", eyes: "#201f25",
+    detail: "#28251e", crown: "#f2d93d", antlers: "#f2d93d"
+  };
   const x = 0;
   const y = 0;
-  ctx.strokeStyle = "#201f25";
+  ctx.strokeStyle = colors.outline;
   ctx.lineWidth = 4;
   ctx.lineJoin = "round";
 
   if (view === "back") {
-    ctx.fillStyle = "#f4e84c";
+    ctx.fillStyle = colors.body;
     ctx.beginPath();
     ctx.moveTo(x + 12, y + 35);
     ctx.quadraticCurveTo(x - 3, y + 52, x + 4, y + 78);
@@ -634,7 +743,7 @@ function drawKingArtwork(ctx, view = "front") {
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = "#e9d83e";
+    ctx.fillStyle = colors.body;
     ctx.beginPath();
     ctx.arc(x + 33, y + 27, 29, Math.PI, 0);
     ctx.lineTo(x + 58, y + 46);
@@ -643,7 +752,7 @@ function drawKingArtwork(ctx, view = "front") {
     ctx.fill();
     ctx.stroke();
 
-    ctx.strokeStyle = "#28251e";
+    ctx.strokeStyle = colors.detail;
     ctx.lineWidth = 3;
     [[15, 48, 10, 107], [27, 45, 24, 114], [39, 45, 43, 114], [51, 50, 56, 108]].forEach(([x1, y1, x2, y2]) => {
       ctx.beginPath();
@@ -652,7 +761,7 @@ function drawKingArtwork(ctx, view = "front") {
       ctx.stroke();
     });
 
-    ctx.strokeStyle = "#f2d93d";
+    ctx.strokeStyle = colors.antlers;
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.moveTo(x + 18, y + 17);
@@ -669,8 +778,8 @@ function drawKingArtwork(ctx, view = "front") {
     ctx.lineTo(x + 74, y - 8);
     ctx.stroke();
 
-    ctx.fillStyle = "#f2d93d";
-    ctx.strokeStyle = "#201f25";
+    ctx.fillStyle = colors.crown;
+    ctx.strokeStyle = colors.outline;
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(x + 19, y + 10);
@@ -687,7 +796,7 @@ function drawKingArtwork(ctx, view = "front") {
     return;
   }
 
-  ctx.fillStyle = "#f4e84c";
+  ctx.fillStyle = colors.body;
   ctx.beginPath();
   ctx.arc(x + 33, y + 29, 31, Math.PI, 0);
   ctx.lineTo(x + 60, y + 48);
@@ -696,7 +805,7 @@ function drawKingArtwork(ctx, view = "front") {
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = "#f4e84c";
+  ctx.fillStyle = colors.body;
   ctx.beginPath();
   ctx.moveTo(x + 12, y + 36);
   ctx.quadraticCurveTo(x - 2, y + 48, x + 4, y + 76);
@@ -709,7 +818,7 @@ function drawKingArtwork(ctx, view = "front") {
   ctx.fill();
   ctx.stroke();
 
-  ctx.strokeStyle = "#28251e";
+  ctx.strokeStyle = colors.detail;
   ctx.lineWidth = 3;
   [[16, 50, 12, 105], [26, 48, 22, 112], [38, 47, 42, 114], [49, 52, 54, 108], [10, 64, 4, 92]].forEach(([x1, y1, x2, y2]) => {
     ctx.beginPath();
@@ -718,21 +827,21 @@ function drawKingArtwork(ctx, view = "front") {
     ctx.stroke();
   });
 
-  ctx.fillStyle = "#f4f1dc";
-  ctx.strokeStyle = "#201f25";
+  ctx.fillStyle = colors.face;
+  ctx.strokeStyle = colors.outline;
   ctx.lineWidth = 4;
   roundRect(x + 7, y + 8, 51, 43, 12);
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = "#201f25";
+  ctx.fillStyle = colors.eyes;
   roundRect(x + 23, y + 25, 4, 15, 2);
   ctx.fill();
   roundRect(x + 43, y + 25, 4, 15, 2);
   ctx.fill();
 
-  ctx.fillStyle = "#f2d93d";
-  ctx.strokeStyle = "#201f25";
+  ctx.fillStyle = colors.crown;
+  ctx.strokeStyle = colors.outline;
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.moveTo(x + 18, y + 10);
@@ -746,7 +855,7 @@ function drawKingArtwork(ctx, view = "front") {
   ctx.fill();
   ctx.stroke();
 
-  ctx.strokeStyle = "#f2d93d";
+  ctx.strokeStyle = colors.antlers;
   ctx.lineWidth = 5;
   ctx.beginPath();
   ctx.moveTo(x + 18, y + 18);
