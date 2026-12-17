@@ -260,12 +260,15 @@ function kyleRematchSpecial(messages) {
 function kyleRematchEnemyTurn() {
   if (!kyleRematch || currentScreen !== 'battle') return;
   const state = kyleRematch;
+  const phantomDodge = daggerTestMode.phantomReflexReady;
+  daggerTestMode.phantomReflexReady = false;
   updateKyleRematchPhase();
   const messages = [];
   // Snapshot prevents freshly summoned creatures from attacking on their arrival turn.
   for (const attacker of [...livingBattleEnemies()]) {
     if (attacker.rematchWall) continue;
     if (attacker.stunTurns > 0) { attacker.stunTurns--; messages.push(`${attacker.name} is stunned.`); continue; }
+    if (phantomDodge) { messages.push(`Phantom Reflex lets you completely dodge ${attacker.name}'s attack.`); continue; }
     if (attacker === state.boss) {
       state.turn++;
       const move = state.turn % 3;

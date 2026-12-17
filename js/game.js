@@ -304,7 +304,7 @@ function startBattle(enemy) {
     } else {
       delete participant.battleLabel;
     }
-    participant.control = participant.controlMax; participant.poisonStacks = []; participant.stunTurns = 0;
+    participant.control = participant.controlMax; participant.poisonStacks = []; participant.cheatPoisonStacks = []; participant.stunTurns = 0;
   });
   activeEnemy = enemy; battleBusy = false; battleDefending = false; magicMenuOpen = false;
   if (enemy.rematchKyle) beginKyleRematch(enemy);
@@ -390,12 +390,19 @@ function enemyTurn() {
   if (currentScreen !== "battle") return;
   if (!livingBattleEnemies().length) { finishRestoration(false); return; }
   enemyPhaseInProgress = true;
+  const phantomDodge = daggerTestMode.phantomReflexReady;
+  daggerTestMode.phantomReflexReady = false;
   const messages = [];
   for (const attacker of livingBattleEnemies()) {
     if (attacker.restored || attacker.control <= 0) continue;
     if (attacker.stunTurns > 0) {
       attacker.stunTurns -= 1;
       messages.push((attacker.battleLabel || "Enemy") + " is stunned and cannot attack.");
+      continue;
+    }
+    if (phantomDodge) {
+      messages.push("Phantom Reflex makes you dodge " + (attacker.battleLabel || "the enemy") + "'s attack completely.");
+      attacker.chasing = false; attacker.route = []; attacker.routeUntil = 0; attacker.movingUntil = 0;
       continue;
     }
     if (playerState.upgrades.venom && Math.random() < 0.05) applyPoison(attacker, "Venom");
@@ -463,7 +470,18 @@ function tickPoison(target = activeEnemy) {
 }
 
 function tickBattlePoison() {
-  livingBattleEnemies().forEach(enemy => tickPoison(enemy));
+  livingBattleEnemies().forEach(enemy => {
+    tickPoison(enemy);
+    if (!enemy.cheatPoisonStacks?.length || enemy.restored) return;
+    let damageTotal = 0;
+    enemy.cheatPoisonStacks = enemy.cheatPoisonStacks.filter(stack => {
+      const damage = Math.min(enemy.control, Math.max(1, Math.floor(stack.healthStat * 0.05)));
+      if (damage > 0) { enemy.control -= damage; damageTotal += damage; }
+      return enemy.control > 0;
+    });
+    if (damageTotal) document.querySelector("#battle-message").textContent += " "
+      + (enemy.battleLabel || "Enemy") + " *placeholdername poison deals " + damageTotal + " Control damage.";
+  });
 }
 
 function queueEnemyTurn() {
@@ -523,6 +541,28 @@ function starfallAction() {
   requestTargetedAction({ name: "Starfall Vengence", verb: "Starfall Vengence",
     fixedDamage: playerState.lightSpellBonus ? 55 : 50, stunTurns, areaAttack: true, starfall: true });
 }
+function activateDaggerCheat() {
+  if (daggerTestMode.cheatActive) return;
+  daggerTestMode.previousStats = {
+    magic: playerState.magic, hasStaff: playerState.hasStaff,
+    lifeSteal: playerState.lifeSteal, strongDefend: playerState.strongDefend
+  };
+  playerState.restorePower += 35;
+  playerState.maxHealth += 30;
+  playerState.health += 30;
+  playerState.defense += 35;
+  playerState.magic = true;
+  playerState.hasStaff = true;
+  playerState.lifeSteal = 1;
+  playerState.strongDefend = true;
+  daggerTestMode.starfallUnlocked = true;
+  daggerTestMode.cheatActive = true;
+  daggerTestMode.cheatSequence = [];
+  daggerTestMode.phantomReflexReady = false;
+  updateBattleActions();
+  showTemporaryPrompt("The dagger unlocks Starfall Vengence, Phantom Reflex, and *placeholdername. Your power surges!");
+}
+
 function soulSpellAction() {
   const maxUses = playerState.upgrades.soulSpell3 ? 2 : 1;
   if (battleBusy || !activeEnemy || soulSpellUsesThisBattle >= maxUses || !playerState.magic || !playerState.hasStaff) return;
@@ -589,6 +629,15 @@ function resolvePlayerAttack(bonus = 0) {
   }
   const damageTargets = areaAttack ? livingBattleEnemies() : [enemy];
   damageTargets.forEach(target => { target.control = Math.max(0, target.control - power); });
+  if (bonus === 0.25 && daggerTestMode.cheatActive) daggerTestMode.phantomReflexReady = true;
+  let cheatPoisoned = false;
+  if (daggerTestMode.cheatActive && Math.random() < 0.50) {
+    livingBattleEnemies().forEach(target => {
+      if (!Array.isArray(target.cheatPoisonStacks)) target.cheatPoisonStacks = [];
+      target.cheatPoisonStacks.push({ healthStat: target.controlMax });
+      cheatPoisoned = true;
+    });
+  }
   const stunnedEnemies = [];
   if (starfall && bonus === 0.25 && damageTargets.length) {
     const first = damageTargets[Math.floor(Math.random() * damageTargets.length)];
@@ -605,7 +654,9 @@ function resolvePlayerAttack(bonus = 0) {
   const damageText = areaAttack
     ? verb + " hits all " + damageTargets.length + " enemies for " + power + " Control each."
     : (flurry ? "Flurry (" + effectiveHitCount + " hits)" : verb) + " reduces Control by " + power + ".";
-  document.querySelector("#battle-message").textContent = timingText + (critical ? "Critical hit! " : "") + damageText + stunText + (doubleStrike ? " Double attack!" : "");
+  document.querySelector("#battle-message").textContent = timingText + (critical ? "Critical hit! " : "") + damageText + stunText + (doubleStrike ? " Double attack!" : "")
+    + (cheatPoisoned ? " *placeholdername poisons every enemy." : "")
+    + (bonus === 0.25 && daggerTestMode.cheatActive ? " Phantom Reflex is ready for the next enemy turn." : "");
   if (!rematchAttackRetaliation(damageTargets, effectiveHitCount, physical && !flurry, critical)) return;
   updateBattleStats();
   if (playerState.upgrades.poison && playerState.lifeSteal) {
@@ -934,6 +985,10 @@ function resetGame() {
   daggerTestMode.inspections = 0;
   daggerTestMode.enabled = false;
   daggerTestMode.starfallUnlocked = false;
+  daggerTestMode.cheatSequence = [];
+  daggerTestMode.cheatActive = false;
+  daggerTestMode.phantomReflexReady = false;
+  daggerTestMode.previousStats = null;
   window.clearTimeout(restorationTimer);
   restorationTimer = null;
   clearAttackTiming();
@@ -1097,11 +1152,27 @@ window.addEventListener("keydown", (event) => {
     && currentAreaId === "pristineCastle" && daggerTestMode.inspections > 0 && nearbyCastleFeature() === "dagger") {
     event.preventDefault();
     keys.delete(key);
+    const removedCheat = daggerTestMode.cheatActive;
+    if (daggerTestMode.cheatActive && daggerTestMode.previousStats) {
+      playerState.restorePower = Math.max(0, playerState.restorePower - 35);
+      playerState.maxHealth = Math.max(1, playerState.maxHealth - 30);
+      playerState.health = Math.min(playerState.health, playerState.maxHealth);
+      playerState.defense = Math.max(0, playerState.defense - 35);
+      playerState.magic = daggerTestMode.previousStats.magic;
+      playerState.hasStaff = daggerTestMode.previousStats.hasStaff;
+      playerState.lifeSteal = daggerTestMode.previousStats.lifeSteal;
+      playerState.strongDefend = daggerTestMode.previousStats.strongDefend;
+    }
     daggerTestMode.inspections = 0;
     daggerTestMode.enabled = false;
     daggerTestMode.starfallUnlocked = false;
+    daggerTestMode.cheatSequence = [];
+    daggerTestMode.cheatActive = false;
+    daggerTestMode.phantomReflexReady = false;
+    daggerTestMode.previousStats = null;
     magicMenuOpen = false;
     updateBattleActions();
+    if (removedCheat) saveProgress();
     showTemporaryPrompt("The dagger's hidden power fades.");
     return;
   }
@@ -1132,6 +1203,16 @@ window.addEventListener("keydown", (event) => {
 
   const daggerCodeReady = !event.repeat && currentScreen === "game" && gameMode === "area"
     && currentAreaId === "pristineCastle" && daggerTestMode.inspections >= 3;
+  const daggerCheatReady = !event.repeat && currentScreen === "game" && gameMode === "area"
+    && currentAreaId === "pristineCastle" && daggerTestMode.inspections >= 5 && nearbyCastleFeature() === "dagger";
+  if (daggerCheatReady && /^[123]$/.test(key) && !daggerTestMode.cheatActive) {
+    event.preventDefault();
+    const expected = ["1", "2", "3"][daggerTestMode.cheatSequence.length];
+    if (key === expected) daggerTestMode.cheatSequence.push(key);
+    else daggerTestMode.cheatSequence = key === "1" ? ["1"] : [];
+    if (daggerTestMode.cheatSequence.length === 3) activateDaggerCheat();
+    return;
+  }
   if (key === "h" && daggerCodeReady && !daggerTestMode.enabled) {
     daggerTestMode.enabled = true;
   }

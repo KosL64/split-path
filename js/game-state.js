@@ -108,7 +108,8 @@ let pendingBattleAction = null;
 let targetPickerOpen = false;
 let enemyPhaseInProgress = false;
 // Temporary classroom test shortcut; remove with the dagger/H activation flow.
-const daggerTestMode = { inspections: 0, enabled: false, starfallUnlocked: false };
+const daggerTestMode = { inspections: 0, enabled: false, starfallUnlocked: false,
+  cheatSequence: [], cheatActive: false, phantomReflexReady: false, previousStats: null };
 let restorationTimer = null;
 const attackTimingDuration = 500;
 let soulSpellUsed = false;
