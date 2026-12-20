@@ -30,6 +30,7 @@ function talkableNpcRosterIds() {
   const ids = new Set(Object.values(areas).flatMap(area => area.enemies)
     .filter(enemy => !enemy.regionBoss && !enemy.earlyKyle && !enemy.rematchKyle)
     .map(enemy => enemy.id));
+  ids.add(azureCliffVisitorNpcId);
   // Released villagers are created after guardians are beaten; include all of them up front.
   for (const [region, definition] of Object.entries(regionalBossDefinitions)) {
     for (let index = 0; index < definition.cubes + definition.souls; index += 1) ids.add(`${region}-released-${index}`);
@@ -294,6 +295,7 @@ function selectSaveSlot(index) {
   else { storyIndex = 0; saveSession = createSaveSession(); }
   activeSaveSlot = index;
   loadingSave = false;
+  startAzureCliffVisitorWindow();
   checkNpcCompletionSticker();
   awardNightPlainsStickerIfEligible();
   checkFullRestorationSticker();

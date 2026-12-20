@@ -149,6 +149,7 @@ function showScreen(name) {
 
 function startGame() {
   if (activeSaveSlot !== null) saveSession.introComplete = true;
+  startAzureCliffVisitorWindow();
   enterArea("pristineCastle"); showScreen("game");
   if (!animationFrameId) animationFrameId = requestAnimationFrame(gameLoop);
 }
@@ -1049,6 +1050,7 @@ function gameLoop(time) {
       animationFrameId = requestAnimationFrame(gameLoop);
       return;
     }
+    updateAzureCliffVisitor();
     drawWorld();
     updateInteractionPrompt();
   }

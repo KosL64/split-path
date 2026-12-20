@@ -453,6 +453,10 @@ function collectOverworldDrawables() {
       items.push({ kind: "actor", depth: area.world.y * size + enemy.y + enemy.height,
         draw: () => drawEnemy(enemy, camera.x, camera.y) });
     });
+    if (areaId === "castleGrounds" && azureCliffVisitorVisible()) {
+      items.push({ kind: "actor", depth: area.world.y * size + azureCliffVisitor.y + azureCliffVisitor.height,
+        draw: () => drawEnemy(azureCliffVisitor, camera.x, camera.y) });
+    }
   });
   const area = areas[currentAreaId];
   items.push({ kind: "player", depth: area.world.y * size + player.y + player.height, draw: drawPlayer });
@@ -993,7 +997,7 @@ function drawRestoredCube(enemy, x, y) {
 }
 
 function drawRestoredSoul(enemy, x, y) {
-  const hover = 9 + Math.sin(performance.now() / 260 + enemy.level) * 2;
+  const hover = enemy.sitting ? 0 : 9 + Math.sin(performance.now() / 260 + enemy.level) * 2;
   const centerX = x + enemy.width / 2;
   const baseY = y + enemy.height - hover;
   ctx.save();
@@ -1009,7 +1013,10 @@ function drawRestoredSoul(enemy, x, y) {
   ctx.beginPath();
   ctx.moveTo(-12, -19);
   ctx.quadraticCurveTo(-18, -6, -15, 12);
-  ctx.quadraticCurveTo(0, 18, 15, 12);
+  if (enemy.sitting) {
+    ctx.lineTo(-10, 9); ctx.lineTo(-5, 14); ctx.lineTo(0, 9);
+    ctx.lineTo(5, 14); ctx.lineTo(10, 9); ctx.lineTo(15, 12);
+  } else ctx.quadraticCurveTo(0, 18, 15, 12);
   ctx.quadraticCurveTo(18, -6, 12, -19);
   ctx.closePath();
   ctx.fill();

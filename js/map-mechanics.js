@@ -24,6 +24,36 @@ let bossDialogue = [];
 let bossDialogueIndex = 0;
 let activeCastleFeature = null;
 const regionalBossStates = {};
+let azureCliffVisitor = null;
+let azureCliffVisitorWindowStartedAt = null;
+const azureCliffVisitorNpcId = "azure-cliff-visitor";
+
+function startAzureCliffVisitorWindow() {
+  azureCliffVisitorWindowStartedAt = performance.now();
+  azureCliffVisitor = {
+    id: azureCliffVisitorNpcId, name: "Quiet Soul", kind: "resident", visual: "flying",
+    originArea: "castleGrounds", x: 65 * config.tileSize + 7, y: 19 * config.tileSize + 5,
+    spawnX: 65 * config.tileSize + 7, spawnY: 19 * config.tileSize + 5,
+    width: 34, height: 38, level: 1, restored: true, relocated: false,
+    stationary: true, sitting: true, facing: 1, reached: false, left: false
+  };
+}
+
+function updateAzureCliffVisitor() {
+  if (!azureCliffVisitor || azureCliffVisitor.left || !regionalBossStates.azureApex?.defeated) return;
+  const elapsed = performance.now() - azureCliffVisitorWindowStartedAt;
+  if (elapsed <= 30000 && currentAreaId === "castleGrounds" && distanceToRect(azureCliffVisitor) < 78) {
+    azureCliffVisitor.reached = true;
+  } else if (elapsed > 30000 && !azureCliffVisitor.reached) {
+    azureCliffVisitor.missed = true;
+  }
+}
+
+function azureCliffVisitorVisible() {
+  updateAzureCliffVisitor();
+  return !!azureCliffVisitor && !azureCliffVisitor.left && !azureCliffVisitor.missed
+    && !!regionalBossStates.azureApex?.defeated;
+}
 
 function ordinaryEnemies(area) {
   return area.enemies.filter((enemy) => enemy.kind !== "boss" && !enemy.permanentResident);
@@ -71,6 +101,8 @@ function restoreMapEnemy(enemy, areaId) {
 }
 
 function resetMapState() {
+  azureCliffVisitor = null;
+  azureCliffVisitorWindowStartedAt = null;
   firstControlledPlainsCubeId = null;
   specialVillageResident = null;
   sylvanFriendAskedBy = null;
@@ -1127,6 +1159,13 @@ function updateInteractionPrompt() {
       return;
     }
 
+    if (currentAreaId === "castleGrounds" && azureCliffVisitorVisible()
+      && distanceToRect(azureCliffVisitor) < 78) {
+      promptMode = "azure-cliff-visitor";
+      setPrompt("Press Z to talk");
+      return;
+    }
+
     const resident = nearestVillageResident();
     if (resident) {
       activeEnemy = resident;
@@ -1166,6 +1205,7 @@ function usePrompt() {
   if (promptMode === "world-portal") return enterWorldPortal();
   if (promptMode === "leave-area") return leaveArea();
   if (promptMode === "talk") return talkToNpc();
+  if (promptMode === "azure-cliff-visitor") return talkToAzureCliffVisitor();
   if (promptMode === "inspect-house") return inspectHouse();
   if (promptMode === "read-sign") return readSign();
   if (promptMode === "challenge-boss") return beginBossDialogue();
@@ -1610,4 +1650,16 @@ function talkToNpc() {
     
     say(message);
   }
+}
+
+function talkToAzureCliffVisitor() {
+  if (!azureCliffVisitorVisible() || currentAreaId !== "castleGrounds") return;
+  recordNpcConversation(azureCliffVisitorNpcId);
+  const elapsed = performance.now() - azureCliffVisitorWindowStartedAt;
+  if (elapsed <= 30000) {
+    showTemporaryPrompt("...", 3000);
+    return;
+  }
+  azureCliffVisitor.left = true;
+  showTemporaryPrompt("Sorry, am i in your way? im leaving now.", 4500);
 }
