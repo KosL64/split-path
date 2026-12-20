@@ -1,6 +1,6 @@
 // Postgame Kyle is a separate, repeatable encounter. None of this battle state is saved.
 const kyleRematchRules = {
-  health: 10000, attack: 1000, defense: 50, phaseTwoAt: 5000,
+  health: 15000, attack: 1250, defense: 60, phaseTwoAt: 7500,
   witherEvery: 5, witherDamage: 50, summonLimit: 2, summonLevel: 100,
   wallHealth: 200, wallThorns: 5, curseRetaliation: 5,
   poisonChance: .5, poisonTurns: 3, poisonCap: 3, poisonRate: .02, lifeStealRate: .5
@@ -204,7 +204,7 @@ function rematchLandedHit(attacker, damage, messages) {
   }
 }
 
-function rematchStrike(attacker, messages) {
+function rematchStrike(attacker, messages, { stunTurns = 0, damageMultiplier = 1 } = {}) {
   if (playerState.upgrades.venom && Math.random() < .05) applyPoison(attacker, 'Venom');
   if (playerState.upgrades.dodge && Math.random() < .07) { messages.push('You dodge the attack!'); return; }
   const critical = rollCriticalHit();
@@ -215,13 +215,46 @@ function rematchStrike(attacker, messages) {
   let reflected = 0;
   if (battleDefending && playerState.upgrades.reflect && Math.random() < .2) { damage = 0; reflected = Math.round(incoming * .4); }
   if (battleDefending && defendPlusBlockNext) { damage = 0; defendPlusBlockNext = false; }
+  if (damage > 0 && damageMultiplier !== 1) damage = Math.max(1, Math.round(damage * damageMultiplier));
   rematchHurt(damage, messages, attacker);
   const thorns = playerState.thorns ? Math.max(1, Math.round(attacker.attack / 4)) : 0;
   attacker.control = Math.max(0, attacker.control - reflected - thorns);
   updateKyleRematchPhase();
   const light = attacker === kyleRematch.boss && kyleRematch.variant === 'drainingCurse';
-  messages.push(`${attacker.name} uses ${light ? 'Light Spell' : 'Strike'} for ${damage} damage${critical ? ' (critical)' : ''}.`);
+  const stunning = stunTurns > 0 && damage > 0;
+  if (stunning) enemyStunTurns = stunTurns;
+  messages.push(`${attacker.name} uses ${stunTurns ? 'Stunning Strike' : light ? 'Light Spell' : 'Strike'} for ${damage} damage${critical ? ' (critical)' : ''}.${stunning ? ` The King is stunned for ${stunTurns} turns.` : ''}`);
   rematchLandedHit(attacker, damage, messages);
+}
+
+function rematchAreaStrike(attacker, messages) {
+  if (playerState.upgrades.venom && Math.random() < .05) applyPoison(attacker, 'Venom');
+  if (playerState.upgrades.dodge && Math.random() < .07) { messages.push('You dodge Kyle\'s area attack.'); return; }
+  const critical = rollCriticalHit();
+  const base = Math.max(1, attacker.attack - Math.round(playerState.defense * (1 + battleDefenseBoost)));
+  const guardedCritical = critical && !(battleDefending && playerState.strongDefend);
+  const incoming = guardedCritical ? base * 2 : base;
+  let kingDamage = battleDefending && !guardedCritical ? Math.max(1, Math.round(incoming / 2)) : incoming;
+  let reflected = 0;
+  if (battleDefending && playerState.upgrades.reflect && Math.random() < .2) { kingDamage = 0; reflected = Math.round(incoming * .4); }
+  if (battleDefending && defendPlusBlockNext) { kingDamage = 0; defendPlusBlockNext = false; }
+  rematchHurt(kingDamage, messages, attacker);
+  const kingThorns = playerState.thorns ? Math.max(1, Math.round(attacker.attack / 4)) : 0;
+  attacker.control = Math.max(0, attacker.control - reflected - kingThorns);
+  updateKyleRematchPhase();
+  messages.push(`Kyle uses Area Attack on the King for ${kingDamage} damage${guardedCritical ? ' (critical)' : ''}.`);
+  if (kingThorns + reflected) messages.push(`The King's defenses reflect ${kingThorns + reflected} damage.`);
+  rematchLandedHit(attacker, kingDamage, messages);
+  for (const star of summonedStars.filter(candidate => candidate.health > 0)) {
+    const starBase = Math.max(1, attacker.attack - Math.round(star.defense));
+    const starDamage = guardedCritical ? starBase * 2 : starBase;
+    star.health = Math.max(0, star.health - starDamage);
+    const starThorns = playerState.upgrades.thornsAround
+      ? Math.max(0, Math.round(kingThorns * .40)) : 0;
+    if (playerState.upgrades.spikyInjection && starThorns > 0) applyPoison(attacker, 'Spiky Injection', .009);
+    attacker.control = Math.max(0, attacker.control - starThorns);
+    messages.push(`Area Attack hits ${star.name} for ${starDamage} damage.${starThorns ? ` Its thorns reflect ${starThorns} damage.` : ''}${star.health === 0 ? ` ${star.name} falls!` : ''}`);
+  }
 }
 
 function kyleRematchSpecial(messages) {
@@ -268,12 +301,25 @@ function kyleRematchEnemyTurn() {
   // Snapshot prevents freshly summoned creatures from attacking on their arrival turn.
   for (const attacker of [...livingBattleEnemies()]) {
     if (attacker.rematchWall) continue;
-    if (attacker.stunTurns > 0) { attacker.stunTurns--; messages.push(`${attacker.name} is stunned.`); continue; }
+    if (attacker.stunTurns > 0) {
+      if (attacker === state.boss && Math.random() < 0.70) {
+        const escapedTurns = attacker.stunTurns;
+        attacker.stunTurns = 0;
+        messages.push(`Kyle breaks free of the stun and shakes off the remaining ${escapedTurns} turn${escapedTurns === 1 ? '' : 's'}.`);
+      } else {
+        attacker.stunTurns--;
+        messages.push(`${attacker.name} is stunned.`);
+        continue;
+      }
+    }
     if (phantomDodge) { messages.push(`Phantom Reflex lets you completely dodge ${attacker.name}'s attack.`); continue; }
     if (attacker === state.boss) {
       state.turn++;
       const move = state.turn % 3;
-      if (move === 2) messages.push(summonRematchEnemies());
+      const attackRoll = Math.random();
+      if (attackRoll < .20) rematchStrike(attacker, messages, { stunTurns: 3, damageMultiplier: .5 });
+      else if (attackRoll < .45) rematchAreaStrike(attacker, messages);
+      else if (move === 2) messages.push(summonRematchEnemies());
       else if (move === 0) kyleRematchSpecial(messages);
       else rematchStrike(attacker, messages);
     } else rematchStrike(attacker, messages);
@@ -291,7 +337,17 @@ function kyleRematchEnemyTurn() {
   if (playerState.health <= 0) { showLoseScreen(); return; }
   tickBattlePoison(); updateBattleStats();
   if (battleEnemies.some(enemy => !enemy.restored && enemy.control <= 0)) finishKyleRematch(false);
-  else setBattleButtons(false);
+  else if (enemyStunTurns > 0) {
+    enemyStunTurns -= 1;
+    document.querySelector('#battle-message').textContent += ' The King is stunned and loses this turn.';
+    setBattleButtons(true);
+    battleTimer = window.setTimeout(() => {
+      battleTimer = null;
+      if (currentScreen !== 'battle' || !kyleRematch) return;
+      processSummonedStarTurn();
+      if (currentScreen === 'battle' && kyleRematch) kyleRematchEnemyTurn();
+    }, 650);
+  } else setBattleButtons(false);
 }
 
 function finishKyleRematch(advanceEnemyTurn) {

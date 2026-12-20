@@ -82,6 +82,10 @@ function validSave(data) {
     || !Number.isInteger(data.storyIndex) || data.storyIndex < 0 || data.storyIndex >= storySlides.length) return false;
   if (data.seasonedVeteranBattleBonus !== undefined
     && (!Number.isInteger(data.seasonedVeteranBattleBonus) || data.seasonedVeteranBattleBonus < 0 || data.seasonedVeteranBattleBonus > 5)) return false;
+  if (data.tier5PermanentBonusesApplied !== undefined && typeof data.tier5PermanentBonusesApplied !== 'boolean') return false;
+  if (data.kyleVictoryResetApplied !== undefined && typeof data.kyleVictoryResetApplied !== 'boolean') return false;
+  if (data.kyleVictoryResetRevision !== undefined
+    && (!Number.isInteger(data.kyleVictoryResetRevision) || data.kyleVictoryResetRevision < 1 || data.kyleVictoryResetRevision > 2)) return false;
   const primitive = value => ['string', 'boolean'].includes(typeof value) || (Number.isFinite(value) && Math.abs(value) <= 10000000);
   for (const [key, value] of Object.entries(playerState)) {
     if (key === 'upgrades') continue;
@@ -161,6 +165,8 @@ function captureSave() {
   return {
     version: saveVersion, defenseBonusRevision: 1, createdAt: saveSession.createdAt, updatedAt: Date.now(),
     tier4AttackBonusesUpdated: true,
+    tier5PermanentBonusesApplied: true,
+    kyleVictoryResetRevision: 2,
     seasonedVeteranBattleBonus,
     introComplete: saveSession.introComplete, completed, stickers: [...saveSession.stickers], storyIndex,
     talkedNpcIds: [...saveSession.talkedNpcIds],
@@ -294,7 +300,7 @@ function selectSaveSlot(index) {
   loadingSave = true;
   activeSaveSlot = null;
   resetGame();
-  if (slot.data) restoreSave(slot.data);
+  if (slot.data) restoreSave(slot.data, index);
   else { storyIndex = 0; saveSession = createSaveSession(); }
   activeSaveSlot = index;
   loadingSave = false;
@@ -312,7 +318,22 @@ function selectSaveSlot(index) {
   animationFrameId = requestAnimationFrame(gameLoop);
 }
 
-function restoreSave(data) {
+function restoreSave(data, slotIndex = activeSaveSlot) {
+  if (slotIndex === 0 && (data.kyleVictoryResetRevision || 0) < 2) {
+    data = JSON.parse(JSON.stringify(data));
+    const kyleBoss = data.world.palaceUpper?.enemies.find(enemy => enemy.id === 'kyle-boss');
+    if (kyleBoss) {
+      kyleBoss.restored = false;
+      kyleBoss.control = kyleBoss.controlMax;
+      delete kyleBoss.relocated;
+    }
+    data.world.palaceUpper.healed = false;
+    data.world.pristineCastle.enemies = data.world.pristineCastle.enemies
+      .filter(enemy => !enemy.rematchKyle && enemy.id !== 'kyle-rematch');
+    data.stickers = data.stickers.filter(id => id !== 'kyle-defeated');
+    data.completed = false;
+    data.kyleVictoryResetRevision = 2;
+  }
   seasonedVeteranBattleBonus = data.seasonedVeteranBattleBonus || 0;
   Object.assign(playerState, data.playerState, { upgrades: { ...playerState.upgrades, ...data.playerState.upgrades } });
   if (!data.defenseBonusRevision) {
@@ -325,6 +346,19 @@ function restoreSave(data) {
       .filter(upgrade => data.playerState.upgrades?.[upgrade]).length;
     playerState.restorePower += previouslyOwnedTier4AttackUpgrades * 5;
   }
+  if (!data.tier5PermanentBonusesApplied) {
+    const ownedTier5AttackUpgrades = ['areaAttack', 'comboMomentum', 'darkSpell', 'multiSpell']
+      .filter(upgrade => data.playerState.upgrades?.[upgrade]).length;
+    const ownedTier5DefenseUpgrades = ['permaGuard', 'cottonArmor', 'permaSpike', 'thornsAround', 'spikyInjection']
+      .filter(upgrade => data.playerState.upgrades?.[upgrade]).length;
+    const ownedTier5HealthUpgrades = ['divineOverflow']
+      .filter(upgrade => data.playerState.upgrades?.[upgrade]).length;
+    playerState.restorePower += ownedTier5AttackUpgrades * 10;
+    playerState.defense += ownedTier5DefenseUpgrades * 10;
+    const healthBonus = ownedTier5HealthUpgrades * 10;
+    playerState.maxHealth += healthBonus;
+    playerState.health = Math.min(playerState.maxHealth, playerState.health + healthBonus);
+  }
   for (const [id, state] of Object.entries(data.world)) {
     areas[id].healed = state.healed;
     const savedIds = new Set(state.enemies.map(enemy => enemy.id));
@@ -335,6 +369,18 @@ function restoreSave(data) {
       ...newlyAddedNpcs.map(enemy => ({ ...enemy, route: [], routeUntil: 0,
         movingUntil: 0, waitUntil: 0, villageMovingUntil: 0, moveX: 0, moveY: 0, chasing: false }))
     ];
+  }
+  const kyleBoss = areas.palaceUpper.enemies.find(enemy => enemy.id === 'kyle-boss');
+  if (kyleBoss && !kyleBoss.restored) {
+    const stats = statsForLevel(kyleBossRules.level);
+    Object.assign(kyleBoss, {
+      level: kyleBossRules.level,
+      attack: Math.round(stats.attack * kyleBossRules.statMultiplier),
+      defense: Math.round(stats.defense * kyleBossRules.statMultiplier),
+      maxHealth: kyleBossRules.health,
+      controlMax: kyleBossRules.health,
+      control: kyleBossRules.health
+    });
   }
   for (const [region, state] of Object.entries(data.regions)) {
     Object.assign(regionalBossStates[region], state, { palaceEnemy: areas.controlledPalace.enemies.find(enemy => enemy.regionBoss === region) });

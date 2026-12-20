@@ -28,18 +28,18 @@ const upgradeDefinitions = {
   healOverTime2: { cost: 15, requires: "healOverTime", path: "health", tier: 4, healthBonus: 10 },
   defendPlus: { cost: 15, requires: "greaterDefense", path: "defense", tier: 4, defenseBonus: 10 },
   reflect: { cost: 15, requires: "thorns", path: "defense", tier: 4, defenseBonus: 10 },
-  areaAttack: { cost: 20, requires: "flurry", requiresAny: ["critRate", "doubleAttack"], conflictsWith: "lightSpell2", choiceGroup: "flurryTier5", choiceLimit: 1, path: "damage", tier: 5 },
-  comboMomentum: { cost: 20, requires: "flurry", requiresAny: ["critRate", "doubleAttack"], conflictsWith: "lightSpell2", choiceGroup: "flurryTier5", choiceLimit: 1, path: "damage", tier: 5 },
-  darkSpell: { cost: 20, requiresAnyGroups: [["flurry", "lightSpell2"], ["soulBomb"], ["soulSpell3"]], path: "damage", tier: 5 },
-  multiSpell: { cost: 20, requiresAnyGroups: [["flurry", "lightSpell2"], ["soulBomb"], ["soulSpell3"]], path: "damage", tier: 5 },
-  divineOverflow: { cost: 20, requiresAny: ["poison", "venom"], path: "health", tier: 5 },
+  areaAttack: { cost: 20, requires: "flurry", requiresAny: ["critRate", "doubleAttack"], conflictsWith: "lightSpell2", choiceGroup: "flurryTier5", choiceLimit: 1, path: "damage", tier: 5, attackBonus: 10 },
+  comboMomentum: { cost: 20, requires: "flurry", requiresAny: ["critRate", "doubleAttack"], conflictsWith: "lightSpell2", choiceGroup: "flurryTier5", choiceLimit: 1, path: "damage", tier: 5, attackBonus: 10 },
+  darkSpell: { cost: 20, requiresAnyGroups: [["flurry", "lightSpell2"], ["soulBomb"], ["soulSpell3"]], path: "damage", tier: 5, attackBonus: 10 },
+  multiSpell: { cost: 20, requiresAnyGroups: [["flurry", "lightSpell2"], ["soulBomb"], ["soulSpell3"]], path: "damage", tier: 5, attackBonus: 10 },
+  divineOverflow: { cost: 20, requiresAny: ["poison", "venom"], path: "health", tier: 5, healthBonus: 10 },
   seasonedVeteran: { cost: 20, requiresAll: ["strengthen2", "healOverTime2"], path: "health", tier: 5 },
-  permaGuard: { cost: 20, requires: "defendPlus", path: "defense", tier: 5 },
-  globalDefense: { cost: 20, requires: "defendPlus", path: "defense", tier: 5 },
-  cottonArmor: { cost: 20, requires: "defendPlus", path: "defense", tier: 5 },
-  permaSpike: { cost: 20, requires: "reflect", path: "defense", tier: 5 },
-  thornsAround: { cost: 20, requires: "reflect", path: "defense", tier: 5 },
-  spikyInjection: { cost: 20, requires: "reflect", path: "defense", tier: 5 }
+  permaGuard: { cost: 20, requires: "defendPlus", choiceGroup: "defendPlusTier5", choiceLimit: 2, path: "defense", tier: 5, defenseBonus: 10 },
+  globalDefense: { cost: 20, requires: "defendPlus", choiceGroup: "defendPlusTier5", choiceLimit: 2, path: "defense", tier: 5 },
+  cottonArmor: { cost: 20, requires: "defendPlus", choiceGroup: "defendPlusTier5", choiceLimit: 2, path: "defense", tier: 5, defenseBonus: 10 },
+  permaSpike: { cost: 20, requires: "reflect", choiceGroup: "reflectTier5", choiceLimit: 2, path: "defense", tier: 5, defenseBonus: 10 },
+  thornsAround: { cost: 20, requires: "reflect", choiceGroup: "reflectTier5", choiceLimit: 2, path: "defense", tier: 5, defenseBonus: 10 },
+  spikyInjection: { cost: 20, requires: "reflect", choiceGroup: "reflectTier5", choiceLimit: 2, path: "defense", tier: 5, defenseBonus: 10 }
 };
 
 const storySlides = [
@@ -432,12 +432,19 @@ function enemyTurn() {
   const phantomDodge = daggerTestMode.phantomReflexReady;
   daggerTestMode.phantomReflexReady = false;
   const messages = [];
+  const actionMessage = document.querySelector("#battle-message").textContent;
   for (const attacker of livingBattleEnemies()) {
     if (attacker.restored || attacker.control <= 0) continue;
     if (attacker.stunTurns > 0) {
-      attacker.stunTurns -= 1;
-      messages.push((attacker.battleLabel || "Enemy") + " is stunned and cannot attack.");
-      continue;
+      if (attacker.id === "kyle-boss" && Math.random() < 0.20) {
+        const escapedTurns = attacker.stunTurns;
+        attacker.stunTurns = 0;
+        messages.push(`Kyle breaks free of the stun and shakes off the remaining ${escapedTurns} turn${escapedTurns === 1 ? "" : "s"}.`);
+      } else {
+        attacker.stunTurns -= 1;
+        messages.push((attacker.battleLabel || "Enemy") + " is stunned and cannot attack.");
+        continue;
+      }
     }
     if (phantomDodge) {
       messages.push("Phantom Reflex makes you dodge " + (attacker.battleLabel || "the enemy") + "'s attack completely.");
@@ -445,7 +452,9 @@ function enemyTurn() {
       continue;
     }
     const livingStars = summonedStars.filter(star => star.health > 0);
-    const targetStar = livingStars.length && Math.random() < 0.45
+    const kyleAttackRoll = attacker.id === "kyle-boss" ? Math.random() : 1;
+    const kyleAreaAttack = kyleAttackRoll < 0.25;
+    const targetStar = !kyleAreaAttack && livingStars.length && Math.random() < 0.45
       ? livingStars[Math.floor(Math.random() * livingStars.length)] : null;
     const targetsKing = !targetStar;
     if (targetsKing && playerState.upgrades.venom && Math.random() < 0.05) applyPoison(attacker, "Poison");
@@ -455,6 +464,7 @@ function enemyTurn() {
       continue;
     }
     const critical = rollCriticalHit();
+    const kyleStunAttack = kyleAttackRoll >= 0.25 && kyleAttackRoll < 0.35;
     const starDefenseSupport = summonedStars.filter(star => star.health > 0 && star.role === "defense").length * 5;
     const effectiveDefense = targetsKing
       ? Math.round((playerState.defense + battlePermaGuardBonus + starDefenseSupport) * (1 + battleDefenseBoost))
@@ -463,6 +473,7 @@ function enemyTurn() {
     const guardedCritical = critical && !(targetsKing && battleDefending && playerState.strongDefend);
     const incomingDamage = guardedCritical ? baseDamage * 2 : baseDamage;
     let damage = targetsKing && battleDefending && !guardedCritical ? Math.max(1, Math.round(incomingDamage / 2)) : incomingDamage;
+    if (kyleStunAttack) damage = Math.max(1, Math.round(damage * 0.5));
     let reflectedDamage = 0;
     if (targetsKing && battleDefending && playerState.upgrades.reflect && Math.random() < 0.20) {
       damage = 0; reflectedDamage = Math.max(1, Math.round(incomingDamage * 0.40));
@@ -478,11 +489,28 @@ function enemyTurn() {
     if (playerState.upgrades.spikyInjection && thornsDamage > 0) applyPoison(attacker, "Spiky Injection", 0.009);
     if (targetsKing) playerState.health = Math.max(0, playerState.health - damage);
     else targetStar.health = Math.max(0, targetStar.health - damage);
+    const stunnedKing = kyleStunAttack && targetsKing && damage > 0;
+    if (stunnedKing) enemyStunTurns = 2;
     attacker.control = Math.max(0, attacker.control - thornsDamage - reflectedDamage);
-    messages.push((attacker.battleLabel || "The enemy") + (targetsKing ? " strikes the King for " : " strikes " + targetStar.name + " for ") + damage + " damage."
+    const attackerName = attacker.battleLabel || attacker.name || "The enemy";
+    messages.push(attackerName + (kyleAreaAttack ? " uses Area Attack on the King for " : kyleStunAttack ? (targetsKing ? " uses Stunning Strike on the King for " : " uses Stunning Strike on " + targetStar.name + " for ") : (targetsKing ? " strikes the King for " : " strikes " + targetStar.name + " for ")) + damage + " damage."
       + (guardedCritical ? " Critical hit!" : "")
+      + (stunnedKing ? " The King is stunned for 2 turns." : "")
       + (thornsDamage + reflectedDamage ? " Thorns and defenses reflect " + (thornsDamage + reflectedDamage) + " Control." : "")
       + (!targetsKing && targetStar.health === 0 ? " " + targetStar.name + " falls!" : ""));
+    if (kyleAreaAttack) {
+      for (const star of livingStars.filter(candidate => candidate.health > 0)) {
+        const starAttack = critical ? attacker.attack * 2 : attacker.attack;
+        let starDamage = Math.max(1, starAttack - Math.round(star.defense));
+        if (kyleStunAttack) starDamage = Math.max(1, Math.round(starDamage * 0.5));
+        star.health = Math.max(0, star.health - starDamage);
+        const starThornsDamage = playerState.upgrades.thornsAround
+          ? Math.max(0, Math.round(kingThornsDamageFor(attacker) * 0.40)) : 0;
+        if (playerState.upgrades.spikyInjection && starThornsDamage > 0) applyPoison(attacker, "Spiky Injection", 0.009);
+        attacker.control = Math.max(0, attacker.control - starThornsDamage);
+        messages.push(`Area Attack hits ${star.name} for ${starDamage} damage.${starThornsDamage ? ` Its thorns reflect ${starThornsDamage} Control.` : ""}${star.health === 0 ? ` ${star.name} falls!` : ""}`);
+      }
+    }
     if (targetsKing && playerState.health === 0) {
       if (extraLifeActive) {
         extraLifeActive = false; playerState.health = effectivePlayerMaxHealth();
@@ -498,9 +526,16 @@ function enemyTurn() {
     }
   }
   battleDefending = false; enemyPhaseInProgress = false;
-  document.querySelector("#battle-message").textContent += " " + messages.join(" ");
+  document.querySelector("#battle-message").textContent = [actionMessage, ...messages].filter(Boolean).join(" ");
   tickBattlePoison(); updateBattleStats();
   if (battleEnemies.some(enemy => !enemy.restored && enemy.control <= 0)) { finishRestoration(false); return; }
+  if (enemyStunTurns > 0) {
+    enemyStunTurns -= 1;
+    document.querySelector("#battle-message").textContent = "The King is stunned and loses this turn.";
+    setBattleButtons(true);
+    queueEnemyTurn();
+    return;
+  }
   setBattleButtons(false);
 }
 
@@ -698,7 +733,7 @@ function performPlayerAttack(action) {
   setBattleButtons(true); playBattleEffect("attack-effect");
   const isKyle = activeEnemy.id === "kyle-boss" || activeEnemy.name === "Kyle" || activeEnemy.rematchKyle;
   const darkSpellDamage = action.darkSpell
-    ? Math.round(currentAttackPower() * (1 + battleAttackBoost) / 2 * (isKyle ? 5 : activeEnemy.kind === "boss" ? 1 : 0)) : null;
+    ? Math.round(currentAttackPower() * (1 + battleAttackBoost) * (isKyle ? 2 : activeEnemy.kind === "boss" ? 0.5 : 0)) : null;
   const fixedDamage = action.darkSpell ? darkSpellDamage : action.fixedDamage;
   const baseAttack = fixedDamage ?? Math.round(action.attackPower * (1 + battleAttackBoost));
   const critical = action.darkSpell ? false : rematchCriticalHit(activeEnemy, fixedDamage === undefined && rollCriticalHit());
@@ -839,26 +874,27 @@ function defendAction() {
   }
   const previousAction = lastPlayerAction;
   battleDefending = true;
+  let defenseMessage = playerState.strongDefend
+    ? "A stronger protective light surrounds you. Enemy critical hits are canceled while defending."
+    : "A protective light surrounds you. Your next hit is reduced.";
   if (playerState.upgrades.defendPlus && !defendPlusTriggered) {
     const chance = Math.random() < 0.30;
     if (chance && previousAction === "attack") {
       defendPlusTriggered = true;
       defendPlusBlockNext = true;
-      document.querySelector("#battle-message").textContent = "Defend+ activates! The next enemy attack deals no damage.";
+      defenseMessage = "Defend+ activates! The next enemy attack deals no damage.";
     } else if (chance && previousAction === "heal") {
       defendPlusTriggered = true;
       extraLifeActive = true;
       if (playerState.upgrades.venom && Math.random() < 0.30) applyPoison(activeEnemy, "Defend+ venom");
-      document.querySelector("#battle-message").textContent = "Defend+ activates! Extra Life will restore you to full health if you fall.";
+      defenseMessage = "Defend+ activates! Extra Life will restore you to full health if you fall.";
     }
   }
   if (playerState.upgrades.permaGuard) battlePermaGuardBonus += 2;
   if (playerState.upgrades.permaSpike) battlePermaSpikeBonus = Math.min(0.50, battlePermaSpikeBonus + 0.10);
   lastPlayerAction = "defend";
   playBattleEffect("defend-effect");
-  if (!document.querySelector("#battle-message").textContent.startsWith("Defend+")) document.querySelector("#battle-message").textContent = playerState.strongDefend
-    ? "A stronger protective light surrounds you. Enemy critical hits are canceled while defending."
-    : "A protective light surrounds you. Your next hit is reduced.";
+  document.querySelector("#battle-message").textContent = defenseMessage;
   updateBattleStats();
   queueEnemyTurn();
 }
@@ -1298,7 +1334,8 @@ document.querySelector("#upgrade-button").addEventListener("click", () => {
   showScreen("upgrades");
 });
 document.querySelector("#close-upgrades").addEventListener("click", () => showScreen("game"));
-document.querySelector("#reset-button").addEventListener("click", confirmRestartSave);
+document.querySelector("#equip-button").addEventListener("click", () => document.querySelector("#equip-preview-dialog").showModal());
+document.querySelector("#equip-preview-close").addEventListener("click", () => document.querySelector("#equip-preview-dialog").close());
 document.querySelector("#save-menu-button").addEventListener("click", openSaveMenu);
 document.querySelector("#credits-return").addEventListener("click", () => {
   saveProgress(); activeSaveSlot = null; resetGame(); showScreen("title");

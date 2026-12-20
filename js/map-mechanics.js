@@ -165,19 +165,21 @@ function resetMapState() {
   updateVillageLocks();
 }
 
+const kyleBossRules = { level: 100, health: 1500, statMultiplier: 1.20 };
+
 function initializeBoss() {
   const area = areas.palaceUpper;
-  const stats = statsForLevel(100);
-  const bossHealth = 1000;
+  const stats = statsForLevel(kyleBossRules.level);
+  const bossHealth = kyleBossRules.health;
   area.enemies = [{
     id: "kyle-boss",
     name: "Kyle",
     kind: "boss",
     visual: "boss",
     originArea: "palaceUpper",
-    level: 100,
-    attack: stats.attack,
-    defense: stats.defense,
+    level: kyleBossRules.level,
+    attack: Math.round(stats.attack * kyleBossRules.statMultiplier),
+    defense: Math.round(stats.defense * kyleBossRules.statMultiplier),
     maxHealth: bossHealth,
     controlMax: bossHealth,
     control: bossHealth,
