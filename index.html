@@ -103,6 +103,7 @@
         <div class="battle-stage">
           <div id="battle-particles" aria-hidden="true"></div>
           <canvas id="battle-player" class="battle-king" width="416" height="600" role="img" aria-label="The Pristine King"></canvas>
+          <div id="battle-summon-formation" class="battle-summon-formation hidden" aria-label="Summoned stars in front of the King"></div>
           <div class="battle-beam" aria-hidden="true"></div>
           <div id="battle-enemy" class="battle-cube enemy-cube" aria-hidden="true"></div>
           <div id="multi-enemy-formation" class="multi-enemy-formation hidden"></div>
@@ -111,7 +112,8 @@
         <div class="battle-stats">
           <label class="player-health-stat">
             <meter id="player-health-meter" min="0" max="20" value="20"></meter>
-            <span class="battle-meter-label">Player health <span id="player-health">20 / 20</span></span>
+            <span class="battle-meter-label">King health <span id="player-health">20 / 20</span></span>
+            <span id="multi-player-stat-values" class="player-battle-stat-values">Health 20/20 · Attack 5 · Defense 3</span>
           </label>
           <label id="enemy-control-stat">
             <meter id="enemy-control-meter" min="0" max="12" value="12"></meter>
@@ -122,6 +124,7 @@
 
         <div id="battle-targets" class="battle-targets hidden" aria-label="Battle targets"></div>
         <button id="battle-target-cancel" class="hidden" type="button">Cancel target choice</button>
+        <section id="summoned-stars" class="summoned-stars hidden" aria-label="Multi Spell summoned stars"></section>
         <p id="battle-message">A controlled cube blocks the path.</p>
         <p id="rematch-status" class="hidden" role="status"></p>
 
@@ -142,6 +145,8 @@
           <button id="light-spell-action" class="hidden">Light Spell</button>
           <button id="soul-spell-action" class="hidden">Soul Spell</button>
           <button id="starfall-action" class="hidden">Starfall Vengence</button>
+          <button id="dark-spell-action" class="hidden">Dark Spell</button>
+          <button id="multi-spell-action" class="hidden">Multi Spell</button>
           <button id="heal-action">Heal</button>
           <button id="defend-action">Defend</button>
           <button id="heal-now-action" class="hidden">Heal</button>
@@ -196,12 +201,26 @@
             <button class="tree-node node-tier4 path-damage" data-upgrade="flurry" data-tooltip="After Crit Rate, Double Attack, or Light Spell 2. +10 attack. A perfect Attack or Light Spell unleashes 4 spell hits (6 on a Double Attack proc), each dealing Light Spell damage minus 3, minimum 1."><strong>A</strong><span>Flurry</span><small>15 DP</small></button>
             <button class="tree-node node-tier4 path-damage" data-upgrade="soulSpell3" data-tooltip="Soul Spell can be used twice per battle."><strong>A</strong><span>Soul Spell 3</span><small>15 DP</small></button>
             <button class="tree-node node-tier4 path-damage" data-upgrade="soulBomb" data-tooltip="Reserved for a future area effect."><strong>A</strong><span>Soul Bomb</span><small>15 DP</small></button>
-            <button class="tree-node node-tier4 path-health" data-upgrade="poison" data-tooltip="Wither and Life Steal can inflict Poison."><strong>H</strong><span>Poison</span><small>15 DP</small></button>
-            <button class="tree-node node-tier4 path-health" data-upgrade="venom" data-tooltip="Enemy attacks may inflict Poison; it also improves Defend+ Poison effects."><strong>H</strong><span>Venom</span><small>15 DP</small></button>
+            <button class="tree-node node-tier4 path-health" data-upgrade="poison" data-tooltip="Wither and Life Steal can inflict Poison."><strong>H</strong><span>Venom</span><small>15 DP</small></button>
+            <button class="tree-node node-tier4 path-health" data-upgrade="venom" data-tooltip="Enemy attacks may inflict Poison; it also improves Defend+ Poison effects."><strong>H</strong><span>Poison</span><small>15 DP</small></button>
             <button class="tree-node node-tier4 path-health" data-upgrade="strengthen2" data-tooltip="Strengthen boosts become stronger and cost less health."><strong>H</strong><span>Strengthen 2</span><small>15 DP</small></button>
             <button class="tree-node node-tier4 path-health" data-upgrade="healOverTime2" data-tooltip="Heal Over Time grows stronger with each automatic heal."><strong>H</strong><span>Heal Over Time 2</span><small>15 DP</small></button>
             <button class="tree-node node-tier4 path-defense" data-upgrade="defendPlus" data-tooltip="+10 defense. Adds a once-per-battle Defend+ chance after an attack or heal."><strong>D</strong><span>Defend+</span><small>15 DP</small></button>
             <button class="tree-node node-tier4 path-defense" data-upgrade="reflect" data-tooltip="+10 defense. Defend may reflect an enemy attack without taking damage."><strong>D</strong><span>Reflect</span><small>15 DP</small></button>
+          </div>
+          <div class="tree-row tree-row-tier5">
+            <button class="tree-node node-tier5 path-damage" data-upgrade="areaAttack" data-tooltip="Critical hits, Double Attacks, and Flurries hit every enemy. Normal attacks have a 25% chance to hit every enemy."><strong>A</strong><span>Area Attack</span><small>20 DP</small></button>
+            <button class="tree-node node-tier5 path-damage" data-upgrade="comboMomentum" data-tooltip="Perfect attack timing builds a damage bonus. Missing a perfect attack timing resets it."><strong>A</strong><span>Combo Momentum</span><small>20 DP</small></button>
+            <button class="tree-node node-tier5 path-damage" data-upgrade="darkSpell" data-tooltip="Deals 0 to ordinary cubes and souls, half your current damage to guardians, and 2.5 times your current damage to Kyle."><strong>M</strong><span>Dark Spell</span><small>20 DP</small></button>
+            <button class="tree-node node-tier5 path-damage" data-upgrade="multiSpell" data-tooltip="Summons three stars with health rounded from the King's current health. Tap a star to cycle between attack, health, and defense modes. Enemies have a 45% chance to target a star."><strong>M</strong><span>Multi Spell</span><small>20 DP</small></button>
+            <button class="tree-node node-tier5 path-health" data-upgrade="divineOverflow" data-tooltip="Wither grants temporary health equal to the Control it removes. Life Steal heals 55% instead of 50%; attacking stars restore half their damage as health."><strong>H</strong><span>Divine Overflow</span><small>20 DP</small></button>
+            <button class="tree-node node-tier5 path-health" data-upgrade="seasonedVeteran" data-tooltip="Adds 20 maximum health now, then +1 maximum health after each battle up to five more."><strong>H</strong><span>Seasoned Veteran</span><small>20 DP</small></button>
+            <button class="tree-node node-tier5 path-defense" data-upgrade="permaGuard" data-tooltip="Every Defend permanently raises defense for the rest of that battle."><strong>D</strong><span>Perma Guard</span><small>20 DP</small></button>
+            <button class="tree-node node-tier5 path-defense" data-upgrade="globalDefense" data-tooltip="Raises the King's Defense by 10. Summoned stars have Defense equal to half the King's Defense."><strong>D</strong><span>Global Defense</span><small>20 DP</small></button>
+            <button class="tree-node node-tier5 path-defense" data-upgrade="cottonArmor" data-tooltip="The first three hits in a battle deal less damage."><strong>D</strong><span>Cotton Armor</span><small>20 DP</small></button>
+            <button class="tree-node node-tier5 path-defense" data-upgrade="permaSpike" data-tooltip="Defending increases Thorns damage during that battle, up to its cap."><strong>D</strong><span>Perma Spike</span><small>20 DP</small></button>
+            <button class="tree-node node-tier5 path-defense" data-upgrade="thornsAround" data-tooltip="Raises the King's Thorns damage and gives summoned stars part of it."><strong>D</strong><span>Thorns Around</span><small>20 DP</small></button>
+            <button class="tree-node node-tier5 path-defense" data-upgrade="spikyInjection" data-tooltip="Thorns always inflict Poison based on the King's Poison damage."><strong>D</strong><span>Spiky Injection</span><small>20 DP</small></button>
           </div>
           <div class="tree-row tree-row-branches">
             <button class="tree-node node-small path-damage" data-upgrade="greaterDamage" data-tooltip="Raises attack by 5.">

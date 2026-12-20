@@ -78,7 +78,19 @@ const playerState = {
     strengthen2: 0,
     healOverTime2: 0,
     defendPlus: 0,
-    reflect: 0
+    reflect: 0,
+    areaAttack: 0,
+    comboMomentum: 0,
+    darkSpell: 0,
+    multiSpell: 0,
+    divineOverflow: 0,
+    seasonedVeteran: 0,
+    permaGuard: 0,
+    globalDefense: 0,
+    cottonArmor: 0,
+    permaSpike: 0,
+    thornsAround: 0,
+    spikyInjection: 0
   }
 };
 
@@ -124,6 +136,14 @@ let battleDefenseBoost = 0;
 let lastPlayerAction = null;
 let defendPlusTriggered = false;
 let defendPlusBlockNext = false;
+let battlePermaGuardBonus = 0;
+let battlePermaSpikeBonus = 0;
+let cottonArmorHitsTaken = 0;
+let battleTemporaryHealth = 0;
+let comboMomentumBonus = 0;
+let summonedStars = [];
+let seasonedVeteranBattleBonus = 0;
+let seasonedVeteranBattleCounted = false;
 let extraLifeActive = false;
 function rectanglesOverlap(a, b) {
   return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;

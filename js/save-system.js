@@ -80,6 +80,8 @@ function validSave(data) {
     || Object.keys(data.world).some(id => !areas[id])
     || !Array.isArray(data.stickers) || data.stickers.some(id => typeof id !== 'string' || id.length > 48 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id))
     || !Number.isInteger(data.storyIndex) || data.storyIndex < 0 || data.storyIndex >= storySlides.length) return false;
+  if (data.seasonedVeteranBattleBonus !== undefined
+    && (!Number.isInteger(data.seasonedVeteranBattleBonus) || data.seasonedVeteranBattleBonus < 0 || data.seasonedVeteranBattleBonus > 5)) return false;
   const primitive = value => ['string', 'boolean'].includes(typeof value) || (Number.isFinite(value) && Math.abs(value) <= 10000000);
   for (const [key, value] of Object.entries(playerState)) {
     if (key === 'upgrades') continue;
@@ -159,6 +161,7 @@ function captureSave() {
   return {
     version: saveVersion, defenseBonusRevision: 1, createdAt: saveSession.createdAt, updatedAt: Date.now(),
     tier4AttackBonusesUpdated: true,
+    seasonedVeteranBattleBonus,
     introComplete: saveSession.introComplete, completed, stickers: [...saveSession.stickers], storyIndex,
     talkedNpcIds: [...saveSession.talkedNpcIds],
     stickerRosterSignatures: Object.fromEntries(saveSession.stickerRosterSignatures),
@@ -310,6 +313,7 @@ function selectSaveSlot(index) {
 }
 
 function restoreSave(data) {
+  seasonedVeteranBattleBonus = data.seasonedVeteranBattleBonus || 0;
   Object.assign(playerState, data.playerState, { upgrades: { ...playerState.upgrades, ...data.playerState.upgrades } });
   if (!data.defenseBonusRevision) {
     // Earlier builds awarded +7 for Defend+ and +8 for Reflect. Top up each once.

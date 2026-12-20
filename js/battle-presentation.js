@@ -37,6 +37,7 @@ function renderBattlePresentation() {
   run.classList.toggle('hidden', !inBattle || bossEncounter);
   run.disabled = battleBusy || targetPickerOpen || !!pendingAttack || !!activeSkillCheck || !living.length;
   document.querySelectorAll('.multi-enemy-card').forEach(card => { card.disabled = battleBusy; });
+  renderSummonedStars();
   document.querySelectorAll('#battle-screen meter').forEach(meter => {
     const ratio = Math.max(0, Math.min(1, (meter.value - meter.min) / Math.max(1, meter.max - meter.min)));
     meter.style.setProperty('--meter-fill', `${ratio * 100}%`);
@@ -49,6 +50,65 @@ function renderBattlePresentation() {
   if (inBattle) drawBattleKing();
 }
 
+function renderSummonedStars() {
+  const panel = document.querySelector('#summoned-stars');
+  const formation = document.querySelector('#battle-summon-formation');
+  panel.replaceChildren();
+  formation.replaceChildren();
+  const active = summonedStars.length > 0;
+  panel.classList.toggle('hidden', !active);
+  formation.classList.toggle('hidden', !active);
+  if (!active) return;
+  summonedStars.forEach((star, index) => {
+    const card = document.createElement('div');
+    card.className = `summoned-star-card role-${star.role}` + (star.health <= 0 ? ' fallen' : '');
+    const title = document.createElement('strong');
+    title.textContent = `Star ${index + 1}${star.health <= 0 ? ' · fallen' : ''}`;
+    const roleNames = { attack: 'Attack', heal: 'Health', defense: 'Defense' };
+    const starButton = document.createElement('button');
+    starButton.type = 'button';
+    starButton.className = `summoned-star-token role-${star.role}`;
+    starButton.setAttribute('aria-label', `Star ${index + 1} mode: ${roleNames[star.role]}. Tap to change mode.`);
+    starButton.title = `${roleNames[star.role]} mode · tap to change`;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 100 100');
+    svg.setAttribute('aria-hidden', 'true');
+    const polygon = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+    const [points, innerRadius] = [[4, 19], [12, 33], [5, 22]][index % 3];
+    const coords = [];
+    for (let point = 0; point < points * 2; point += 1) {
+      const angle = -Math.PI / 2 + point * Math.PI / points;
+      const radius = point % 2 === 0 ? 46 : innerRadius;
+      coords.push(`${50 + Math.cos(angle) * radius},${50 + Math.sin(angle) * radius}`);
+    }
+    polygon.setAttribute('points', coords.join(' '));
+    svg.append(polygon);
+    starButton.append(svg);
+    starButton.disabled = star.health <= 0 || battleBusy || targetPickerOpen || currentScreen !== 'battle';
+    const cycleRole = () => {
+      const modes = ['attack', 'heal', 'defense'];
+      star.role = modes[(modes.indexOf(star.role) + 1) % modes.length];
+      updateBattleStats();
+    };
+    starButton.addEventListener('click', cycleRole);
+    const stageStar = starButton.cloneNode(true);
+    stageStar.classList.add('battle-front-star');
+    stageStar.disabled = star.health <= 0 || battleBusy || targetPickerOpen || currentScreen !== 'battle';
+    stageStar.addEventListener('click', cycleRole);
+    formation.append(stageStar);
+    const meter = document.createElement('meter');
+    meter.min = 0; meter.max = star.maxHealth; meter.value = Math.max(0, star.health);
+    const health = document.createElement('span');
+    health.className = 'summoned-star-health';
+    health.textContent = `${Math.max(0, star.health)} / ${star.maxHealth} health · ${star.defense} defense`;
+    const mode = document.createElement('span');
+    mode.className = 'summoned-star-mode';
+    mode.textContent = roleNames[star.role];
+    card.append(title, mode, meter, health);
+    panel.append(card);
+  });
+}
+
 function runFromBattle() {
   if (currentScreen !== 'battle' || kyleRematch || battleEnemies.some(enemy => enemy.kind === 'boss')
     || battleBusy || targetPickerOpen || pendingAttack || activeSkillCheck) return false;
@@ -58,6 +118,7 @@ function runFromBattle() {
     enemy.route = []; enemy.routeUntil = 0; enemy.movingUntil = 0;
     delete enemy.chasedCubeId;
   }
+  finishBattleProgress();
   clearAttackTiming(); clearSkillChecks(); window.clearTimeout(battleTimer); window.clearTimeout(restorationTimer);
   battleTimer = null; restorationTimer = null; battleEnemies = []; activeEnemy = null;
   battleDefending = false; battleBusy = false; pendingBattleAction = null; targetPickerOpen = false;

@@ -91,6 +91,7 @@ function cleanupKyleRematch(outcome) {
 function endKyleRematch(outcome) {
   if (!kyleRematch) return;
   cleanupKyleRematch(outcome);
+  finishBattleProgress();
   if (outcome === 'win') awardSaveSticker('rematch');
   contactLockedUntil = performance.now() + config.contactCooldown * 2;
   clearInteractionState(); updateHud(); updateCamera(); showScreen('game');
@@ -124,7 +125,7 @@ function applyBattleStun(target, turns) {
 function rematchHurt(amount, messages, source = kyleRematch?.boss) {
   playerState.health = Math.max(0, playerState.health - Math.max(0, Math.round(amount)));
   if (playerState.health === 0 && extraLifeActive) {
-    extraLifeActive = false; playerState.health = playerState.maxHealth;
+    extraLifeActive = false; playerState.health = effectivePlayerMaxHealth();
     if (playerState.upgrades.venom && source) applyPoison(source, 'Extra Life venom');
     messages.push('Extra Life restores your available health.');
   }

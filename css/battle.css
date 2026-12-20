@@ -89,12 +89,48 @@
 #battle-particles span { position: absolute; bottom: -10px; width: 5px; height: 5px; background: #ff29c7; border-radius: 50%; animation: rematch-mote var(--mote-time) linear var(--mote-delay) infinite; }
 #battle-screen.rematch-phase-two { background: #1b0926; }
 #battle-screen.rematch-phase-two .battle-panel { background: #2b103b; border-color: #77358b; }
+#battle-screen .battle-stage #battle-summon-formation {
+  position: absolute; left: clamp(24px, 4%, 48px); top: 62%; z-index: 4; display: flex; align-items: center; justify-content: center;
+  width: clamp(130px, 25%, 280px); transform: translateY(-50%); pointer-events: none;
+}
+#battle-screen .battle-stage #battle-summon-formation.hidden { display: none; }
+#battle-screen .battle-stage #battle-summon-formation .battle-front-star {
+  position: relative; z-index: 4; width: 96px; height: 96px; min-height: 96px; margin-left: -4px;
+  padding: 2px; pointer-events: auto; filter: drop-shadow(0 2px 2px rgba(0,0,0,.7));
+}
+#battle-screen .battle-stage #battle-summon-formation .battle-front-star:first-child { margin-left: 0; }
+#battle-screen .battle-stage #battle-summon-formation .battle-front-star:disabled { opacity: .5; }
+#battle-screen .player-battle-stat-values { display: block; margin-top: 5px; color: #faf4fa; font-size: .8rem; font-weight: 700; text-align: center; }
+#battle-screen .summoned-stars { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; width: min(100%, 480px); margin: 0; align-self: flex-start; }
+#battle-screen .summoned-star-card { gap: 1px; padding: 3px 5px; border-width: 1px; border-radius: 6px; }
+#battle-screen .summoned-star-card.role-attack { --star-color: #f20b78; }
+#battle-screen .summoned-star-card.role-heal { --star-color: #edec00; }
+#battle-screen .summoned-star-card.role-defense { --star-color: #00c9f2; }
+#battle-screen .summoned-star-card .summoned-star-health { color: var(--star-color); }
+#battle-screen .summoned-star-card meter { --bar-color: var(--star-color); }
+#battle-screen .summoned-star-card strong { font-size: .68rem; line-height: 1.05; }
+#battle-screen .summoned-star-card .summoned-star-mode { font-size: .6rem; line-height: 1; }
+#battle-screen .summoned-star-card meter { height: 8px; }
+#battle-screen .summoned-star-card span:not(.summoned-star-mode) { font-size: .56rem; line-height: 1; white-space: nowrap; }
+#battle-screen .battle-actions.magic-menu-open #light-spell-action,
+#battle-screen .battle-actions.magic-menu-open #soul-spell-action,
+#battle-screen .battle-actions.magic-menu-open #starfall-action,
+#battle-screen .battle-actions.magic-menu-open #dark-spell-action,
+#battle-screen .battle-actions.magic-menu-open #multi-spell-action { color: #252525; background: #a8a8a8; border-color: #686868; }
+#battle-screen .battle-actions.magic-menu-open #light-spell-action:hover:not(:disabled),
+#battle-screen .battle-actions.magic-menu-open #soul-spell-action:hover:not(:disabled),
+#battle-screen .battle-actions.magic-menu-open #starfall-action:hover:not(:disabled),
+#battle-screen .battle-actions.magic-menu-open #dark-spell-action:hover:not(:disabled),
+#battle-screen .battle-actions.magic-menu-open #multi-spell-action:hover:not(:disabled) { color: #111; background: #c8c8c8; border-color: #777; outline-color: #aaa; }
 @keyframes rematch-mote { from { transform: translate(0, 0); opacity: 0; } 15%, 75% { opacity: .75; } to { transform: translate(var(--mote-drift), -520px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #battle-particles span { animation: none; display: none; } }
 @media (max-width: 680px) {
   #battle-screen .battle-panel { padding: 14px; gap: 14px; }
   #battle-screen .battle-stage { grid-template-columns: 100px minmax(12px, .18fr) minmax(0, 1fr); padding: 12px 0 26px; gap: 10px; min-height: 220px; }
   #battle-screen #battle-player { width: 106px; }
+  #battle-screen .battle-stage #battle-summon-formation { left: clamp(14px, 3%, 24px); width: 100px; top: 62%; }
+  #battle-screen .battle-stage #battle-summon-formation .battle-front-star { width: 68px; height: 68px; min-height: 68px; margin-left: -2px; }
+  #battle-screen .summoned-stars { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   #battle-screen .enemy-cube.sprite-enemy, #battle-screen .enemy-cube.multi-enemy-face.sprite-enemy { width: 92px; height: 110px; }
   #battle-screen .enemy-cube.sprite-enemy.flying-enemy, #battle-screen .multi-enemy-face.sprite-enemy.flying-enemy { width: 96px; height: 138px; }
   #battle-screen .enemy-cube.boss-cube { width: 104px; height: 145px; }
