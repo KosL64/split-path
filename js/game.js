@@ -611,7 +611,12 @@ function processSummonedStarTurn() {
 function queueEnemyTurn() {
   processSummonedStarTurn();
   if (currentScreen !== "battle" || !livingBattleEnemies().length) return;
-  battleTimer = window.setTimeout(enemyTurn, 650);
+  battleTimer = window.setTimeout(() => {
+    battleTimer = null;
+    if (currentScreen !== "battle") return;
+    if (kyleRematch) kyleRematchEnemyTurn();
+    else enemyTurn();
+  }, 650);
 }
 
 function rollCriticalHit() {
@@ -890,7 +895,7 @@ function defendAction() {
       defenseMessage = "Defend+ activates! Extra Life will restore you to full health if you fall.";
     }
   }
-  if (playerState.upgrades.permaGuard) battlePermaGuardBonus += 2;
+  if (playerState.upgrades.permaGuard) battlePermaGuardBonus = Math.min(15, battlePermaGuardBonus + 2);
   if (playerState.upgrades.permaSpike) battlePermaSpikeBonus = Math.min(0.50, battlePermaSpikeBonus + 0.10);
   lastPlayerAction = "defend";
   playBattleEffect("defend-effect");
