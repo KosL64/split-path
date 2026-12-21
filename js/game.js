@@ -342,9 +342,8 @@ function updateBattleStats() {
   document.querySelector("#player-health-meter").max = effectivePlayerMaxHealth();
   document.querySelector("#player-health-meter").value = playerState.health;
   document.querySelector("#player-health").textContent = playerState.health + " / " + effectivePlayerMaxHealth();
-  const starDefenseSupport = summonedStars.filter(star => star.health > 0 && star.role === "defense").length * 5;
   const displayedAttack = Math.round(playerState.restorePower * (1 + battleAttackBoost) * (1 + comboMomentumBonus));
-  const displayedDefense = Math.round((playerState.defense + battlePermaGuardBonus + starDefenseSupport) * (1 + battleDefenseBoost));
+  const displayedDefense = effectiveBattleDefense();
   document.querySelector("#multi-player-stat-values").textContent = `Health ${playerState.health}/${effectivePlayerMaxHealth()} · Attack ${displayedAttack} · Defense ${displayedDefense}`;
   document.querySelector("#enemy-control-meter").max = activeEnemy?.controlMax || 12;
   document.querySelector("#enemy-control-meter").value = activeEnemy?.control || 0;
@@ -358,8 +357,8 @@ function updateBattleStats() {
   renderBattlePresentation();
 }
 
-function finishBattleProgress() {
-  if (playerState.upgrades.seasonedVeteran && !seasonedVeteranBattleCounted && seasonedVeteranBattleBonus < 5) {
+function finishBattleProgress(outcome) {
+  if (outcome === "win" && playerState.health > 0 && playerState.upgrades.seasonedVeteran && !seasonedVeteranBattleCounted && seasonedVeteranBattleBonus < 5) {
     seasonedVeteranBattleCounted = true;
     seasonedVeteranBattleBonus += 1;
     playerState.maxHealth += 1;
@@ -370,6 +369,9 @@ function finishBattleProgress() {
   summonedStars = [];
   battlePermaGuardBonus = 0; battlePermaSpikeBonus = 0; cottonArmorHitsTaken = 0;
   comboMomentumBonus = 0;
+  battleAttackBoost = 0; battleDefenseBoost = 0; battleDefending = false;
+  enemyStunTurns = 0; extraLifeActive = false; defendPlusBlockNext = false;
+  renderSummonedStars();
 }
 
 function setBattleButtons(disabled) {
@@ -465,9 +467,8 @@ function enemyTurn() {
     }
     const critical = rollCriticalHit();
     const kyleStunAttack = kyleAttackRoll >= 0.25 && kyleAttackRoll < 0.35;
-    const starDefenseSupport = summonedStars.filter(star => star.health > 0 && star.role === "defense").length * 5;
     const effectiveDefense = targetsKing
-      ? Math.round((playerState.defense + battlePermaGuardBonus + starDefenseSupport) * (1 + battleDefenseBoost))
+      ? effectiveBattleDefense()
       : Math.round(targetStar.defense);
     const baseDamage = Math.max(1, attacker.attack - effectiveDefense);
     const guardedCritical = critical && !(targetsKing && battleDefending && playerState.strongDefend);
@@ -479,10 +480,7 @@ function enemyTurn() {
       damage = 0; reflectedDamage = Math.max(1, Math.round(incomingDamage * 0.40));
     }
     if (targetsKing && battleDefending && defendPlusBlockNext) { damage = 0; defendPlusBlockNext = false; }
-    if (targetsKing && damage > 0 && playerState.upgrades.cottonArmor && cottonArmorHitsTaken < 3) {
-      damage = Math.round(damage * 0.85);
-      cottonArmorHitsTaken += 1;
-    }
+    if (targetsKing) damage = applyCottonArmor(damage);
     const kingThornsDamage = kingThornsDamageFor(attacker);
     const thornsDamage = targetsKing ? kingThornsDamage
       : playerState.upgrades.thornsAround ? Math.max(0, Math.round(kingThornsDamage * 0.40)) : 0;
@@ -541,6 +539,19 @@ function enemyTurn() {
 
 function effectivePlayerMaxHealth() {
   return playerState.maxHealth + battleTemporaryHealth;
+}
+
+function effectiveBattleDefense() {
+  const starSupport = summonedStars.filter(star => star.health > 0 && star.role === "defense").length * 5;
+  return Math.round((playerState.defense + battlePermaGuardBonus + starSupport) * (1 + battleDefenseBoost));
+}
+
+function applyCottonArmor(damage) {
+  if (damage > 0 && playerState.upgrades.cottonArmor && cottonArmorHitsTaken < 3) {
+    cottonArmorHitsTaken += 1;
+    return Math.round(damage * 0.85);
+  }
+  return damage;
 }
 
 function kingThornsDamageFor(attacker) {
@@ -625,7 +636,7 @@ function rollCriticalHit() {
 
 function showLoseScreen() {
   cleanupKyleRematch('lose');
-  finishBattleProgress();
+  finishBattleProgress("lose");
   saveProgress();
   clearSkillChecks();
   clearAttackTiming();
@@ -954,7 +965,7 @@ function finishRestoration(advanceEnemyTurn = false) {
   const restoredEnemy = defeated[defeated.length - 1];
   const { area, remainingEnemies, areaCleared } = finalResult;
   const survivors = livingBattleEnemies();
-  if (!survivors.length) finishBattleProgress();
+  if (!survivors.length) finishBattleProgress(playerState.health > 0 ? "win" : "lose");
   checkFullRestorationSticker(); saveProgress(true);
   document.querySelector("#battle-enemy").classList.add("restored"); updateHud();
   window.clearTimeout(restorationTimer);

@@ -100,9 +100,9 @@ module.exports = async function verifySaveSystem(page, label) {
   assert.equal(await page.evaluate(() => readSaveSlot(1).status), 'ready');
   await page.locator('[data-slot="1"]').click();
   await page.evaluate(() => { awardSaveSticker('patience'); playerState.divinePoints = 25; saveProgress(); });
-  await page.locator('#reset-button').click(); await page.locator('#save-confirm-no').click();
+  await page.evaluate(() => confirmRestartSave()); await page.locator('#save-confirm-no').click();
   assert.equal(await page.evaluate(() => playerState.divinePoints), 25);
-  await page.locator('#reset-button').click(); await page.locator('#save-confirm-yes').click();
+  await page.evaluate(() => confirmRestartSave()); await page.locator('#save-confirm-yes').click();
   assert.equal(await page.evaluate(() => currentScreen), 'story');
   assert.deepEqual(await page.evaluate(() => [playerState.divinePoints, saveSession.stickers.size]), [0, 0]);
   await page.locator('#story-skip').click(); await page.locator('#save-menu-button').click();

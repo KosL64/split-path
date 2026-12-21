@@ -118,7 +118,7 @@ function runFromBattle() {
     enemy.route = []; enemy.routeUntil = 0; enemy.movingUntil = 0;
     delete enemy.chasedCubeId;
   }
-  finishBattleProgress();
+  finishBattleProgress('retreat');
   clearAttackTiming(); clearSkillChecks(); window.clearTimeout(battleTimer); window.clearTimeout(restorationTimer);
   battleTimer = null; restorationTimer = null; battleEnemies = []; activeEnemy = null;
   battleDefending = false; battleBusy = false; pendingBattleAction = null; targetPickerOpen = false;

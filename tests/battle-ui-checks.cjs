@@ -100,7 +100,7 @@ module.exports = async function verifyBattleUI(page, label) {
     const npc = areas.pristineCastle.enemies.find(enemy => enemy.rematchKyle); npc.level = 100;
     const old = captureSave(); resetGame(); restoreSave(old); ensureRematchKyle();
     const restored = areas.pristineCastle.enemies.find(enemy => enemy.rematchKyle);
-    if (restored.level !== 1000 || restored.attack !== 1000 || restored.controlMax !== 10000 || restored.defense !== 50) throw new Error('Old rematch save did not migrate its display level safely');
+    if (restored.level !== 1000 || restored.attack !== kyleRematchRules.attack || restored.controlMax !== kyleRematchRules.health || restored.defense !== kyleRematchRules.defense) throw new Error('Old rematch save did not migrate its display level safely');
     enterArea('pristineCastle'); showScreen('game'); playerState.hasStaff = true;
     startBattle(restored);
   });

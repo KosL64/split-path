@@ -300,7 +300,7 @@ function selectSaveSlot(index) {
   loadingSave = true;
   activeSaveSlot = null;
   resetGame();
-  if (slot.data) restoreSave(slot.data, index);
+  if (slot.data) restoreSave(slot.data);
   else { storyIndex = 0; saveSession = createSaveSession(); }
   activeSaveSlot = index;
   loadingSave = false;
@@ -318,22 +318,8 @@ function selectSaveSlot(index) {
   animationFrameId = requestAnimationFrame(gameLoop);
 }
 
-function restoreSave(data, slotIndex = activeSaveSlot) {
-  if (slotIndex === 0 && (data.kyleVictoryResetRevision || 0) < 2) {
-    data = JSON.parse(JSON.stringify(data));
-    const kyleBoss = data.world.palaceUpper?.enemies.find(enemy => enemy.id === 'kyle-boss');
-    if (kyleBoss) {
-      kyleBoss.restored = false;
-      kyleBoss.control = kyleBoss.controlMax;
-      delete kyleBoss.relocated;
-    }
-    data.world.palaceUpper.healed = false;
-    data.world.pristineCastle.enemies = data.world.pristineCastle.enemies
-      .filter(enemy => !enemy.rematchKyle && enemy.id !== 'kyle-rematch');
-    data.stickers = data.stickers.filter(id => id !== 'kyle-defeated');
-    data.completed = false;
-    data.kyleVictoryResetRevision = 2;
-  }
+function restoreSave(data) {
+  // Loading any slot preserves its earned victories and stickers.
   seasonedVeteranBattleBonus = data.seasonedVeteranBattleBonus || 0;
   Object.assign(playerState, data.playerState, { upgrades: { ...playerState.upgrades, ...data.playerState.upgrades } });
   if (!data.defenseBonusRevision) {

@@ -91,7 +91,7 @@ function cleanupKyleRematch(outcome) {
 function endKyleRematch(outcome) {
   if (!kyleRematch) return;
   cleanupKyleRematch(outcome);
-  finishBattleProgress();
+  finishBattleProgress(outcome);
   if (outcome === 'win') awardSaveSticker('rematch');
   contactLockedUntil = performance.now() + config.contactCooldown * 2;
   clearInteractionState(); updateHud(); updateCamera(); showScreen('game');
@@ -205,41 +205,48 @@ function rematchLandedHit(attacker, damage, messages) {
 }
 
 function rematchStrike(attacker, messages, { stunTurns = 0, damageMultiplier = 1 } = {}) {
-  if (playerState.upgrades.venom && Math.random() < .05) applyPoison(attacker, 'Venom');
-  if (playerState.upgrades.dodge && Math.random() < .07) { messages.push('You dodge the attack!'); return; }
+  const stars = summonedStars.filter(star => star.health > 0);
+  const targetStar = stars.length && Math.random() < .45 ? stars[Math.floor(Math.random() * stars.length)] : null;
+  if (!targetStar && playerState.upgrades.venom && Math.random() < .05) applyPoison(attacker, 'Venom');
+  if (!targetStar && playerState.upgrades.dodge && Math.random() < .07) { messages.push('You dodge the attack!'); return; }
   const critical = rollCriticalHit();
-  const base = Math.max(1, attacker.attack - Math.round(playerState.defense * (1 + battleDefenseBoost)));
-  const guardedCritical = critical && !(battleDefending && playerState.strongDefend);
+  const base = Math.max(1, attacker.attack - (targetStar ? Math.round(targetStar.defense) : effectiveBattleDefense()));
+  const guardedCritical = critical && !(!targetStar && battleDefending && playerState.strongDefend);
   const incoming = guardedCritical ? base * 2 : base;
-  let damage = battleDefending && !guardedCritical ? Math.max(1, Math.round(incoming / 2)) : incoming;
+  let damage = !targetStar && battleDefending && !guardedCritical ? Math.max(1, Math.round(incoming / 2)) : incoming;
   let reflected = 0;
-  if (battleDefending && playerState.upgrades.reflect && Math.random() < .2) { damage = 0; reflected = Math.round(incoming * .4); }
-  if (battleDefending && defendPlusBlockNext) { damage = 0; defendPlusBlockNext = false; }
+  if (!targetStar && battleDefending && playerState.upgrades.reflect && Math.random() < .2) { damage = 0; reflected = Math.round(incoming * .4); }
+  if (!targetStar && battleDefending && defendPlusBlockNext) { damage = 0; defendPlusBlockNext = false; }
   if (damage > 0 && damageMultiplier !== 1) damage = Math.max(1, Math.round(damage * damageMultiplier));
-  rematchHurt(damage, messages, attacker);
-  const thorns = playerState.thorns ? Math.max(1, Math.round(attacker.attack / 4)) : 0;
+  if (targetStar) targetStar.health = Math.max(0, targetStar.health - damage);
+  else { damage = applyCottonArmor(damage); rematchHurt(damage, messages, attacker); }
+  const kingThorns = kingThornsDamageFor(attacker);
+  const thorns = targetStar ? (playerState.upgrades.thornsAround ? Math.round(kingThorns * .40) : 0) : kingThorns;
+  if (playerState.upgrades.spikyInjection && thorns > 0) applyPoison(attacker, 'Spiky Injection', .009);
   attacker.control = Math.max(0, attacker.control - reflected - thorns);
   updateKyleRematchPhase();
   const light = attacker === kyleRematch.boss && kyleRematch.variant === 'drainingCurse';
-  const stunning = stunTurns > 0 && damage > 0;
+  const stunning = !targetStar && stunTurns > 0 && damage > 0;
   if (stunning) enemyStunTurns = stunTurns;
-  messages.push(`${attacker.name} uses ${stunTurns ? 'Stunning Strike' : light ? 'Light Spell' : 'Strike'} for ${damage} damage${critical ? ' (critical)' : ''}.${stunning ? ` The King is stunned for ${stunTurns} turns.` : ''}`);
-  rematchLandedHit(attacker, damage, messages);
+  messages.push(`${attacker.name} uses ${stunTurns ? 'Stunning Strike' : light ? 'Light Spell' : 'Strike'} on ${targetStar ? targetStar.name : 'the King'} for ${damage} damage${guardedCritical ? ' (critical)' : ''}.${stunning ? ` The King is stunned for ${stunTurns} turns.` : ''}${targetStar && targetStar.health === 0 ? ` ${targetStar.name} falls!` : ''}`);
+  if (!targetStar) rematchLandedHit(attacker, damage, messages);
 }
 
 function rematchAreaStrike(attacker, messages) {
   if (playerState.upgrades.venom && Math.random() < .05) applyPoison(attacker, 'Venom');
   if (playerState.upgrades.dodge && Math.random() < .07) { messages.push('You dodge Kyle\'s area attack.'); return; }
   const critical = rollCriticalHit();
-  const base = Math.max(1, attacker.attack - Math.round(playerState.defense * (1 + battleDefenseBoost)));
+  const base = Math.max(1, attacker.attack - effectiveBattleDefense());
   const guardedCritical = critical && !(battleDefending && playerState.strongDefend);
   const incoming = guardedCritical ? base * 2 : base;
   let kingDamage = battleDefending && !guardedCritical ? Math.max(1, Math.round(incoming / 2)) : incoming;
   let reflected = 0;
   if (battleDefending && playerState.upgrades.reflect && Math.random() < .2) { kingDamage = 0; reflected = Math.round(incoming * .4); }
   if (battleDefending && defendPlusBlockNext) { kingDamage = 0; defendPlusBlockNext = false; }
+  kingDamage = applyCottonArmor(kingDamage);
   rematchHurt(kingDamage, messages, attacker);
-  const kingThorns = playerState.thorns ? Math.max(1, Math.round(attacker.attack / 4)) : 0;
+  const kingThorns = kingThornsDamageFor(attacker);
+  if (playerState.upgrades.spikyInjection && kingThorns > 0) applyPoison(attacker, 'Spiky Injection', .009);
   attacker.control = Math.max(0, attacker.control - reflected - kingThorns);
   updateKyleRematchPhase();
   messages.push(`Kyle uses Area Attack on the King for ${kingDamage} damage${guardedCritical ? ' (critical)' : ''}.`);
@@ -247,7 +254,7 @@ function rematchAreaStrike(attacker, messages) {
   rematchLandedHit(attacker, kingDamage, messages);
   for (const star of summonedStars.filter(candidate => candidate.health > 0)) {
     const starBase = Math.max(1, attacker.attack - Math.round(star.defense));
-    const starDamage = guardedCritical ? starBase * 2 : starBase;
+    const starDamage = critical ? starBase * 2 : starBase;
     star.health = Math.max(0, star.health - starDamage);
     const starThorns = playerState.upgrades.thornsAround
       ? Math.max(0, Math.round(kingThorns * .40)) : 0;

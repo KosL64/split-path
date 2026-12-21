@@ -91,7 +91,7 @@ to the area's start with 2.5 seconds of contact grace. Ordinary boss encounters
 cannot use it. Rematch Kyle retains Leave Rematch and its checkpoint rules.
 
 Rematch Kyle displays level 1000 on the map and in battle, including older saves.
-His fixed 10,000 health, 1,000 attack and 50 defense are not recalculated from that
+His fixed 15,000 health, 1,250 attack and 60 defense are not recalculated from that
 level. Phase two adds a dark-purple arena and twelve rising magenta particles.
 Particle positions do not consume combat randomness. Reduced-motion users see
 no particle animation; leaving battle clears the phase styling and hides them.
@@ -100,6 +100,26 @@ Run `node tests/map-regression.cjs --battle-ui-only` for desktop HTTP and mobile
 direct-file checks of King artwork, meter layout, real multi encounters, constant
 portrait sizes, targeting/timing, escape guards, original bosses, rematch level
 migration, particles and cleanup. Reference screenshots go to the OS temp folder.
+
+## Tier 5 Combat And Save Compatibility
+
+`effectiveBattleDefense()` and `applyCottonArmor()` in `game.js` are shared by
+ordinary and rematch attacks. The HUD uses that same defense calculation.
+Rematch strikes can target living summoned stars (45% chance); the King's guard,
+armor, critical protection and stun effects apply only when he is the target.
+Perma Spike, Thorns Around and Spiky Injection also apply in the rematch.
+
+`finishBattleProgress(outcome)` always clears temporary health, stars and combat
+bonuses. Only a surviving `win` grants Seasoned Veteran's +1 maximum health,
+once per battle and at most five times per save. Escapes, retreats and losses
+do not grant growth. Perma Guard adds +2 Defense per Defend, capped at +15 for
+that battle. Loading any save slot preserves Kyle victories and stickers;
+legacy reset revision fields remain readable but no longer trigger a reset.
+
+Run `node tests/map-regression.cjs --tier-five-only` to check all twelve purchase
+routes, prerequisites, choice limits, save/load, new spell actions, rematch
+defenses and star targeting, battle outcomes, growth limits and legacy victories
+on desktop HTTP and mobile direct-file play.
 
 Multi-battle joining uses a two-tile radius around the encountered enemy's
 center (`config.multiBattleRadiusTiles`). Controlled souls move 25% faster only

@@ -3,7 +3,7 @@
 ## Rules
 
 - The palace ground floor has three regional guardians. Kyle is upstairs with
-  his existing 1000 health. Use Z on either staircase to travel between floors.
+  1,500 health and a 1.2 multiplier on level-100 attack and defense. Use Z on either staircase to travel between floors.
 - Palace guardians start battle on contact. Restoring all ordinary enemies
   moves the guardian from the palace to the region's encounter area. Azure's encounter
   is near the center of Azure Mountain; Sylvan and Plains use their own regions.
@@ -130,7 +130,7 @@ Prompt specifications used for each source:
 
 ### Postgame Kyle Rematch
 
-The original Kyle encounter, stats, dialogue, rewards and credits remain intact.
+The story Kyle encounter keeps its dialogue, rewards and credits; its current stats live in `kyleBossRules`.
 Credits now offer Continue Exploring. Completed slots resume exploration rather
 than repeatedly opening credits. Original victory unlocks a repeatable Kyle NPC
 at tile (8,8) inside Pristine Castle. Talk to him to explicitly start the rematch.
@@ -138,14 +138,15 @@ Old completed saves gain this NPC on load. Winning grants the Rematch sticker
 once, with no repeatable DP reward. The placeholder sticker uses the colored
 border-circle system until Luciano provides artwork.
 
-The rematch has 10,000 health, 1,000 attack and 50 defense. Phase two begins at
-5,000 health and stays active through healing. These requested stats are an
-extreme challenge against current player health; the first fight is unaffected.
+The rematch has 15,000 health, 1,250 attack and 60 defense. Phase two begins at
+7,500 health and stays active through healing. These stats live in `kyleRematchRules`.
 
 Defaults chosen for unspecified details live in `kyleRematchRules`:
 
-- Kyle cycles Strike, Summon, then the build-specific move. Stuns skip his action.
-  The next move is shown in the battle status panel.
+- Kyle cycles Strike, Summon, then the build-specific move. Each turn can instead
+  roll Stunning Strike (20%) or Area Attack (25%). While stunned, he has a 70%
+  chance to break free; otherwise the stun skips his action. The status panel
+  shows the next cycle move, before these random overrides.
 - Phase one summons one level-100 cube or soul; phase two can summon two. At most
   two summons live at once, and new arrivals cannot attack on their arrival turn.
   Summons alternate cube/soul artwork, stay inside the battle and award no DP.
